@@ -8,11 +8,9 @@ The engine is mechanism: plain ES modules, WebGL2, zero dependencies. `assets/en
 public name; a project made with `scripts/new-project.mjs` imports it as `./engine/pixelcore.js`
 (`blockoutScene` and `validatePlan` are also at `./engine/world/blockout.js`). Code is the truth: every module starts
 with a header comment that documents it in full: read the header before the body. The primitives a frame is composed
-from have their own references and are only listed here: scale (`core/scale.js`), shape, form, material, recipes and
-fields (`paint/form-*.js`, `paint/compose-*.js`: `references/surfaces.md`), materials under light, reflection, baked
-occlusion, the key in one call (`gfx/material.js`, `gfx/reflect.js`, `paint/rimbake.js`, `gfx/lightenv.js`:
-`references/light.md`), fields, parts, warps, motions, cycles and states (`live/field.js`, `live/painted.js`,
-`anim/motion.js`, `anim/gait.js`, `anim/states.js`: `references/motion.md`). Sizes in examples are one worked frame;
+from have their own references and are only listed here: shape, form, material, recipes and fields
+(`references/surfaces.md`), light (`references/light.md`), motion (`references/motion.md`). Sizes in examples are
+one worked frame;
 frame times, memory and bake times quoted below were measured at 640×360 on a plain scene and scale with area: treat
 them as orders of magnitude.
 
@@ -26,7 +24,7 @@ them as orders of magnitude.
 7. [Every other module](#7-every-other-module)
 8. [Page contract `window.__px`](#8-page-contract-window__px)
 9. [URL parameters](#9-url-parameters)
-10. [Extending](#10-extending)
+10. [Extending](#10-extending) (10.5: input profiles, a level with a working hero, an autopilot along a route, pickups, slopes, feel)
 11. [Performance rules](#11-performance-rules)
 12. [Gotchas](#12-gotchas)
 13. [Debugging: hangs, bake times, game state](#13-debugging-hangs-bake-times-game-state)
@@ -54,7 +52,7 @@ import {
   valueNoise, createBiped, cycle, createUiTheme, uiText,
 } from './engine/pixelcore.js';
 
-const STONE = rampFrom([0x0e1116, 0x46505c, 0xaab4c0], 12);          // your ramps, dark → light
+const STONE = rampFrom([0x0e1116, 0x46505c, 0xaab4c0], 12);  // your ramps, dark → light
 const WARM = rampFrom([0x6a3c1c, 0xffc070, 0xfff2dc], 4);
 registerPalette('mine', buildPalette({ ramps: [STONE, WARM] }));
 // an actor is a body plan (characters.md §0), drawn occ 0 with a contact shadow; never capsules with stick arms
@@ -94,15 +92,15 @@ const mainScene = (app) => {
         fog: { near: [0.05, 0.055, 0.07], far: [0.1, 0.11, 0.14], start: 0.6 },
       });
       app.renderer.preloadPalette('mine');
-      app.setLayers(baked.layers);                                     // keeps __px.layers() in sync
+      app.setLayers(baked.layers);  // keeps __px.layers() in sync
     },
-    render(r) {                                                        // every frame, world px
+    render(r) {  // every frame, world px
       const x = W / 2 + Math.sin(r.time) * 60;
       actor.pose.legs = 'walk'; actor.pose.stride = cycle(r.time, 2 * Math.PI, 3); actor.pose.turn = Math.cos(r.time) < 0 ? -1 : 1;
       actor.build(); actor.draw(r, x, floor);
       r.addLight({ x: x + 34, y: floor - 34, color: hexToLinear(0xffb070), intensity: 1.5, radius: 120, kind: 'point' });
     },
-    drawUi(ui) { uiText(ui, 'HELLO', 8, 8, theme); },                 // view px, exact colours
+    drawUi(ui) { uiText(ui, 'HELLO', 8, 8, theme); },  // view px, exact colours
   };
 };
 
@@ -249,10 +247,9 @@ state step runs when culled too: `tick(dt, ctx)` if there is one, else `update`)
 range or not: painted art uploads its rect here), `moveTo(x, y)` (a mover can then carry it). `lights(r, ctx)` is
 called for an unlit kit in range too (`lit: false` takes no light slot), so a baked-emitter switch reaches level 0.
 `drawFx` may leave any fx style: the manager resets it. On a plane, `draw` and `drawFx` get offset batches: give
-every coordinate in the plane's layer px (`fxSpace: 'world'` opts the fx out). **Motion maths**: `swing(t, w, ph, T)`,
-`periodOf(len, seed)` (2.2 s at ≤ 16 px to 4.3 s at ≥ 40 px, × 0.8–1.2 by seed), `ampOf(len, gain, seed)` (1 to
-3.5 px), `instSeed(x, y, seed)`; target = `swing × amp × (1 + windGain × wind.at(x, y)) + ctx.dist.push(x, y,
-reach)`, followed by a spring (k 60–70, c 5–9).
+every coordinate in the plane's layer px (`fxSpace: 'world'` opts the fx out). **Motion maths** (the row above;
+`ampOf` gives 1 to 3.5 px): target = `swing × amp × (1 + windGain × wind.at(x, y)) + ctx.dist.push(x, y, reach)`,
+followed by a spring (k 60–70, c 5–9).
 
 ## 4. Renderer (`gfx/renderer.js`)
 
@@ -445,7 +442,7 @@ counted before the page runs, with a plain message near or over 256 (light.md §
 | `paint/*` | build (`buildWall` `buildRoof` `buildDeck` `buildTruss` `buildHull` `buildCanvas`: plane normals), heapfloor (`heapFloor` `crestRows` `heapMass`), heap (`heapLobes` `heapRow` `paintHeap` `lobeSpread`), cliff (`cliffFace` `facetCell`), ink (`inkRope` `inkCoil` `inkPost` `inkChain` `inkLeaves` `inkForm`), rimbake (`bakeRim` `edgeTowardLight` `edgeFacingLight` `bakeLightStats`), tone, noise (`textureStep`), surface (`reliefNormals`, `shadeNormals`, `shapeNormals`, `castKeyShade`, `paintKeyShade`), pattern (`blockNormal`), hang, scatter (`varySet`), plate, backdrop (`fogBank`), dither, prop, emissive, shape, air (skies, `veilTones`, `mixAir`, `discBody` and its `haze` option, `discCover`), water (`reflectBand`, `tileLayer`), calm (`softField`, `streakField`), clock (`createToneClock`, `loopSpan`, `flickerIn`, `staggerOn`, `seamSteps`, `stepFlicker`), frame (`frameRock`, `frameMember`, `frameRail`, `frameLeaves`), room (`createRoom`, `paintRoom`, `shaftFan`), tree (`treeTrunk`, `crownMass`) | scenes.md §6, §8.9–8.11, §8.27–8.29, light.md §12–13, §16 |
 | `world/grid` | `parseGrid(rows, legend)` (`.` empty `#` solid `-` one-way `H` ladder), `gridBuilder`, `TILE_SIZE` 8 | scenes.md |
 | `world/camera` | `createCamera({ viewW, viewH })` (follow, dead zone, look-ahead, zones, shake), `createPathCamera(keys)`, `liveFromLayer` / `liveToLayer`, `wrapNear`, `loopPan` | formats.md §5, scenes.md §8.19–8.20 |
-| `world/bake` | `bakeScene`, `bakeSceneAsync`, `buildSurface`, `maskSurface`, `layerMask` | §6, scenes.md §4–5, light.md §12 |
+| `world/bake`, `world/blockout` | `bakeScene`, `bakeSceneAsync`, `buildSurface`, `maskSurface`, `layerMask`; a plan: `blockoutScene`, `planGrid` | §6, scenes.md §4–5, light.md §12, translate.md §8 |
 | `world/entity`, `registry` | `Entity EntityList SpatialHash`, `registerEntity` / `createEntity` (spawn by type name), `createRegistry` | – |
 | `phys/*` | `createTilemap`, `createMoverWorld` + `PLATFORMER_FEEL`, `createPlatformer` (ladders, one-ways, slopes, slide, wall slide / jump, swimming: §10.5), `createRide` (lifts, floating decks, carts), `createPilot` + `lintRoute` (route autopilot and its lint), `createHeightfield` (ground at any angle), `createVerlet makeRope makeCloth createPendulum`, `createParticles` (simulated: cannot loop) | characters.md |
 | `anim/*` | game states, cloth tail and the one-call hero `createHero` `createStates` `POSE_STATES` `createClothTail` `contrastRamp` (states.js: characters.md §3.1); body plans `createBiped` (`face`, `pose.feet / crouch / toe / air`, legs `'free'`) `createQuadruped` (body.js), `createPlan` `telescope` `reachLengths` for other bodies (plan.js); key loops `createKeyLoop` `keyLoopAt` (keys.js); wave cloth `createWaveCloth` `waveClothAt` `waveClothDraw` `waveStrip` `ribbonDraw` (cloth.js); `drawTiny` (tiny.js); `figureCheck` `FIGURE_MIN_H`, on the lit frame `figureCheckLit` (`role: 'hero'`, `parts`) `checkActorsLit` (`roles`) `figureMask` `partMasks` `ribbonCheckLit` `colorDistance`, over a clip `figureCover` `occlusionOverClip` `createOcclusionMeter` (readable.js); `createFigure` (figure.js: views by `begin({ yaw })`, `front`, `depth`, `capsuleZ` `limbZ`, `light`); `createWalk` `walkAt` `loopPath` `crowdMember` `layerToWorldX` `loopBlink` `loopBump` `loopSway` (actors.js); springs, IK, chains, gait, rig (pose bank, sculpt grid), creature helpers; wings and flight paths (flight.js), glints (gloss.js), contact / wall shadows (shadow.js), pose sheets, `VIEWS` `turnaroundView` `sheetEnv`, actor boxes `actorBoxFrom` `actorFigure` (sheet.js) | characters.md §0, §0.6–0.8, §3–6, §16–20 |
@@ -469,6 +466,9 @@ yourself from devtools or `harness.mjs run` steps.
 | `set({ cam, hud, view, env, …extras })` | `cam: {x, y}` (null = scene camera), `hud`, `view` (debug view), `env` (LightEnv patch, deep-merged, accumulates; null drops it); other keys go to `scene.set`. Returns info + `cam` actually applied |
 | `capture(view = 'final', scale = 1)` | PNG `data:` URL of the internal frame (settles first) |
 | `layers()` | `[{ name, z, parallax }]` (from `app.setLayers`) |
+| `lights()` | `[{ name, x, y, radius, kind, intensity, color }]`, world px: the lights queued for the last frame (`renderer.frameLights()`). A page that knows more replaces it after `createApp` (the pages of `assets/pages/` do): a row may carry `layer` (the light is in that layer's own px) and `emis` (the emissive byte of the lamp's body); `round.mjs` measures both. The starter's row named `lamp` carries its `LAMP_EMIS`; a page that paints a lamp body by hand does the same, or `lamp-ramps` cannot measure that body |
+| `env()` | `{ palette, litClamp, emissiveGain, lights, bloom, grade }` of the LightEnv in use (`renderer.environment`), or null |
+| `life` | not installed: the page sets `__px.life = () => life.stats` after `createApp`, and the round counts the kits from it |
 | `state()` | `{ frame tick sceneTick scene fps paused time cam }` + your `scene.inspect(app)` data (§13) |
 | `boxes()` | `scene.boxes(app)` with `vx, vy` = view px at the current camera |
 | `figures()` | the lit-frame check (`checkActorsLit`, `characters.md` §0.6) on every rig drawn this frame with a `name`, exact silhouettes; null when none (`round.mjs` prints it) |
@@ -481,8 +481,8 @@ yourself from devtools or `harness.mjs run` steps.
 // devtools console or a harness eval step
 await __px.time(1.5);
 __px.set({ cam: { x: 4, y: 0 }, env: { sun: { intensity: 0.2 } } });
-const png = __px.capture('light', 2);                // data:image/png;base64,…
-__px.input.tap('cancel'); __px.step(2);              // scripted input, then 2 ticks
+const png = __px.capture('light', 2);  // data:image/png;base64,…
+__px.input.tap('cancel'); __px.step(2);  // scripted input, then 2 ticks
 __px.input.timeline([{ at: 0, pointer: [120, 80] }, { at: 5, click: [120, 80] }]); __px.step(10);
 ```
 
@@ -506,7 +506,7 @@ Parsed by `createApp` (`parseParams`), so every app has them:
 | `baketime=1` | `console.info` the enter time and the per-stage bake ms on every scene entry (`shot.mjs --bake` reads them) |
 | `mute=1` | audio muted |
 | `scale=n` | force the present scale |
-| `env=<URL-encoded JSON>` | LightEnv patch deep-merged into every `setEnvironment` (objects merge; numbers, arrays replace); bad JSON → one console error, ignored. `shot.mjs --vary` sweeps it. Palettes built at load from env values see it only through `withUrlEnv(ENV)` (below) |
+| `env=<URL-encoded JSON>` | LightEnv patch deep-merged into every `setEnvironment` (objects merge; numbers, arrays replace); bad JSON → one console error, ignored. `shot.mjs --vary` sweeps it, and names the variants whose palette did not follow the patch (below) |
 
 The scripts add `paused=1 nohud=1 mute=1` (and `t`, `cam`, `seed` from their flags; no `nohud` with `--hud`).
 
@@ -514,24 +514,28 @@ The scripts add `paused=1 nohud=1 mute=1` (and `t`, `cam`, `seed` from their fla
 typed default; the fallback's type decides the parse:
 
 ```js
-// in a scene (app is the App): a demo mode, a level number, a variant name
-const demo = app.param('demo', false);       // ?demo=1 -> true; '0' 'false' 'off' 'no' -> false; absent -> false
-const level = app.param('level', 1);         // ?level=3 -> 3; not a number -> 1
-const mood = app.param('mood', 'day');       // ?mood=night -> 'night'
+// in a scene (app is the App)
+const demo = app.param('demo', false);  // ?demo=1 -> true; '0' 'false' 'off' 'no' -> false; absent -> false
+const level = app.param('level', 1);  // ?level=3 -> 3; not a number -> 1
+const mood = app.param('mood', 'day');  // ?mood=night -> 'night'
 // before createApp (to pick the initial scene): readParam(location.search, 'scene', 'title')
 ```
 
 Pass them to the scripts with `--extra 'demo=1&level=3'` (`shot`, `record`, `rigid`), or in the URL.
 
-**Palettes that read the light.** A palette built from env values at module load (`mixRamps` / `litRamp` of the key
-colour, light.md §14) is made before any URL patch is applied, so a `--vary` colour sweep would change the light but
-not the palette. Build the env as a module constant through `withUrlEnv`, then the palette from it; the starter does:
+**Palettes that read the light.** A palette built at module load (`mixRamps` / `litRamp` of the key colour,
+light.md §14) is made before any URL patch is applied, so a `--vary` sweep changes the light and not the palette.
+To make it follow, build the env through `withUrlEnv`, then the lit ramps from its values:
 
 ```js
 const ENV = withUrlEnv({ palette: 'p', sun: { color: [1, 0.78, 0.55], intensity: 1 }, ambient: { near: [0.1, 0.1, 0.12] } });
 registerPalette('p', buildPalette({ ramps: [STONE, ...mixRamps([STONE], [ENV.sun.color])] }));
 // scene.enter: app.renderer.setEnvironment(ENV)
 ```
+
+The starter and the sheet page build theirs from constants, and a page that reads a plan takes `B.colors` of
+`blockoutScene`, lit for the light in `plan.json`: no patch reaches those. Change that light in the code or in
+`plan.json`, and shoot again.
 
 ## 10. Extending
 
@@ -580,8 +584,8 @@ in vec2 v_uv; out vec4 o;
 uniform sampler2D u_alb, u_aux; uniform float u_gain;
 void main() {
   vec3 a = texture(u_alb, v_uv).rgb;
-  float e = texture(u_aux, v_uv).g;                     // gAux.g = emissive 0..1
-  o = vec4(pow(a, vec3(2.2)) * e * u_gain, 1.0);        // linear light to add
+  float e = texture(u_aux, v_uv).g;  // gAux.g = emissive 0..1
+  o = vec4(pow(a, vec3(2.2)) * e * u_gain, 1.0);  // linear light to add
 }`;
 function flatGlowPass(gl, caps, size) {
   const prog = createProgram(gl, FULLSCREEN_VS, GLOW_FS, 'flat-glow');
@@ -599,7 +603,7 @@ function flatGlowPass(gl, caps, size) {
     dispose() { target.dispose(); gl.deleteProgram(prog.program); },
   };
 }
-registerLightPass('bloom', flatGlowPass);      // every renderer created afterwards; or createRenderer(…, { passes: { bloom: flatGlowPass } })
+registerLightPass('bloom', flatGlowPass);  // every renderer created afterwards; or createRenderer(…, { passes: { bloom: flatGlowPass } })
 ```
 
 To wrap a default rather than replace it, `getLightPass(slot)` returns the registered factory (`LIGHT_PASS_SLOTS`; the
@@ -623,11 +627,11 @@ The four analytic kinds are fixed in the composite shader. A new kind is a funct
 const L = { x: 0, y: 0, color: [1, 1, 1], intensity: 1, radius: 64, kind: 'point' };
 function stripLight(r, x0, y0, x1, y1, o) {
   const n = o.samples ?? 4, T = o.loop ?? 6;
-  const level = 1 - (o.flicker ?? 0) * pulse(r.time, T, o.blinks ?? 3, 0.1, 0.08);   // a few short dips per loop
+  const level = 1 - (o.flicker ?? 0) * pulse(r.time, T, o.blinks ?? 3, 0.1, 0.08);  // a few short dips per loop
   L.color = o.color; L.radius = o.radius ?? 90; L.intensity = ((o.intensity ?? 1) / Math.sqrt(n)) * level;
   for (let i = 0; i < n; i++) {
     const u = n === 1 ? 0.5 : i / (n - 1);
-    L.x = x0 + (x1 - x0) * u; L.y = y0 + (y1 - y0) * u + (o.offset ?? 3);   // just below the tube, outside its px
+    L.x = x0 + (x1 - x0) * u; L.y = y0 + (y1 - y0) * u + (o.offset ?? 3);  // just below the tube, outside its px
     r.addLight(L);
   }
 }
@@ -664,7 +668,7 @@ function pauseScene(app) {
     drawUi(ui, app) {
       fade(ui, 0.55, 0x000000, app.width, app.height);
       panel(ui, app.width / 2 - 70, app.height / 2 - 34, 140, 62, theme.panels.window);
-      menu.draw(ui, app.width / 2 - 54, app.height / 2 - 22, { align: 'left', width: 112 });   // values right-aligned
+      menu.draw(ui, app.width / 2 - 54, app.height / 2 - 22, { align: 'left', width: 112 });  // values right-aligned
     },
   };
 }
@@ -714,12 +718,12 @@ regions, buttons and a drawn cursor: formats.md §7.
 ```js
 // in a scene (app is the App), or from outside: record.mjs --input steps.json, or __px.input.timeline(steps)
 if (app.param('demo', false)) app.input.script.timeline([
-  { at: 0, hold: 'right' },                 // at = ticks after the call; t = seconds (rounded to ticks)
-  { t: 0.8, tap: 'jump', ticks: 12 },       // a held jump: tap holds for `ticks` updates (default 1)
+  { at: 0, hold: 'right' },  // at = ticks after the call; t = seconds (rounded to ticks)
+  { t: 0.8, tap: 'jump', ticks: 12 },  // a held jump: tap holds for `ticks` updates (default 1)
   { t: 2, release: 'right' },
-  { t: 2.2, stick: [-0.6, 0] },             // analog stick (stickX and the direction bits); null hands it back
-  { t: 3, pointer: [200, 90] },             // move the scripted pointer; null hands it back to the mouse
-  { t: 3.4, click: [200, 90] },             // press for `ticks` (default 2), then release
+  { t: 2.2, stick: [-0.6, 0] },  // analog stick (stickX and the direction bits); null hands it back
+  { t: 3, pointer: [200, 90] },  // move the scripted pointer; null hands it back to the mouse
+  { t: 3.4, click: [200, 90] },  // press for `ticks` (default 2), then release
 ]);
 // app.input.script.timelineDone -> true once every step has run
 ```
@@ -734,8 +738,11 @@ pads only).
 one; `createVirtualInput(actions)` is one your code drives (a demo, an AI rival), and `createPilot` (below) drives one
 along a route.
 
-**A level with a working hero** — tiles from text, the controller, ladders, one-way ledges, water, a ride. Paint the
-art from the same grid (scenes.md) so picture and collision agree:
+#### A level with a working hero
+
+**A level with a working hero** is tiles from text, the controller, ladders, one-way ledges, water and a ride. Paint
+the art from the same grid (scenes.md) so picture and collision agree; a level from a plan is
+`planGrid` in `assets/pages/game.js` (translate.md §8.1).
 
 ```js
 import { parseGrid, TILE, createTilemap, createMoverWorld, createPlatformer, createRide, createPilot } from './engine/pixelcore.js';
@@ -759,6 +766,23 @@ const deck = createRide(world, { path: [[240, 48], [292, 48]], w: 28, h: 5, spee
 // each fixed tick, in this order: world.update(dt); deck.update(dt); hero.update(dt, app.input);
 // draw the deck at (deck.x, deck.y) rotated by deck.angle; stand the hero's drawing on deck.deckY(heroX)
 ```
+
+- **A walker stops at a kerb.** A run climbs a rise of `STEP_UP` px at most (1), so a step one tile high is an 8 px
+  wall: with one direction held the hero stands at the far side of a one-tile recess until the player jumps (the
+  pool above is swum, and left by a jump). Where the hero should walk through, end the recess in slope tiles
+  (`'/': [TILE.SLOPE_R, 1]`, `'\\': [TILE.SLOPE_L, 1]` in the legend) or lay `world.addWater({ x, y, w, h })` over
+  flat floor; `STEP_UP: 8` walks over every one-tile step, blocks included. The autopilot jumps low walls, so a
+  `?demo=1` run hides a kerb: check with `node-run.mjs main.js --hold right --ticks 1800 --trace 60 --fields x,vx`.
+- **The world's ends.** The controller keeps its body (`BODY_W` 8 px) `feel.END_MARGIN` px (4, a length) inside
+  every closed end of the world, on the ground and in the air: `hero.anim.x` rests 8 px from the end, where the
+  camera clamps (exactly on `pxW - viewW`), vx 0 and `'idle'`, so a figure up to 16 px wide is whole in the frame.
+  A wider figure: `createPlatformer(world, x, y, { feel: { END_MARGIN: n } })`, n = half its drawn width less 4, or
+  `createTilemap(grid, { inset: px })` for every body (open where a side exit is; a wall for boxes, points and
+  rays, while tile queries keep the grid's edge); the larger holds. `END_MARGIN: 0` lets the body go up to the
+  wall. An open side exit and `{ walls: false }` have no margin, a body placed inside the margin walks out of it,
+  and other bodies of the world are not held. Solid columns at each end do the same with a visible wall.
+- Held against a wall on the ground the controller reports vx 0 and `anim.state` `'idle'`. `hero.anim` is valid from
+  construction and after `place()` (`x` the body's centre, `y` the feet): place a figure from it before the first tick.
 
 - **Ladders** (`H`): up or down at a ladder grabs it (from its top too); `hero.anim.state` is `'climb'`, the
   `'ladder'` event fires with `{on}`; jump lets go; the ladder's top is a ledge you can stand on. A ladder that ends
@@ -805,18 +829,20 @@ const deck = createRide(world, { path: [[240, 48], [292, 48]], w: 28, h: 5, spee
 
   `hero.anim.state` is `'swim'`, `hero.swimming` is true; `anim.waterDepth` places a waterline on the drawing.
 
+#### An autopilot along a route
+
 **An autopilot along a route** (`createPilot`): every recorded game needs one (`?demo=1`), and a hand-written one is
 where long recordings stall. Give it the steps; it presses what a player would:
 
 ```js
 const pilot = createPilot(hero, [
-  { to: 120 },                       // walk to x 120: gaps (a drop deeper than gapDepth) and low walls are jumped
-  { climb: 'up', x: 180 },           // walk to the ladder (its centre x), climb until standing on its top
-  { to: 136 },                       // back along the ledge
-  { to: 230 },                       // off the ledge (jumped as a gap) to the near edge
-  { ride: deck, until: 1 },          // wait until the deck is stopped at this edge, step on, ride to stop 1
-  { to: 340 }, { wait: 0.5 },        // a beat: a pause (no bare { jump } here: see "A jump must go somewhere")
-  { run: (p, hero) => { p.input.hold('right'); return hero.anim.x > 360; } },   // your own rule; true = done
+  { to: 120 },  // walk to x 120: gaps (a drop deeper than gapDepth) and low walls are jumped
+  { climb: 'up', x: 180 },  // walk to the ladder (its centre x), climb until standing on its top
+  { to: 136 },  // back along the ledge
+  { to: 230 },  // off the ledge (jumped as a gap) to the near edge
+  { ride: deck, until: 1 },  // wait until the deck is stopped at this edge, step on, ride to stop 1
+  { to: 340 }, { wait: 0.5 },  // a beat: a pause (no bare { jump } here: see "A jump must go somewhere")
+  { run: (p, hero) => { p.input.hold('right'); return hero.anim.x > 360; } },  // your own rule; true = done
 ], { onEvent: (type, e) => { if (type === 'stuck') console.warn('pilot stuck', e); } });
 // each tick: world.update(dt); deck.update(dt); pilot.update(dt);
 //            hero.update(dt, app.param('demo', false) ? pilot.input : app.input);
@@ -838,16 +864,18 @@ For rules of your own, sense the level with what the physics uses: `world.collid
 `map.groundBelow(x, y)` / `map.raycast(...)` (tiles), `ground.yAt(x)` (heightfields), `b.wallL` / `b.wallR`.
 A press is the false → true edge of `pilot.input.set(a, true)` (`createVirtualInput`).
 
-**Pickups, checkpoints, zones** — the overlap bookkeeping every level rewrites, against the hero's body box:
+#### Pickups, checkpoints, zones
+
+The overlap bookkeeping every level rewrites, against the hero's body box:
 
 ```js
 // once, after the level is built (world px, top-left boxes)
 const zones = createTriggers({ spawn: { x: 40, y: 260 } });
-for (const g of GEMS) zones.add({ id: g.id, kind: 'pickup', x: g.x, y: g.y, w: 8, h: 8, pad: 3 });   // pad: forgiving
+for (const g of GEMS) zones.add({ id: g.id, kind: 'pickup', x: g.x, y: g.y, w: 8, h: 8, pad: 3 });  // pad: forgiving
 zones.add({ id: 'cp1', kind: 'checkpoint', x: 900, y: 200, w: 16, h: 64 });
 zones.add({ id: 'cave', kind: 'zone', x: 1400, y: 0, w: 300, h: 360 });
-function onTrigger(type, z) {                        // hoisted: no closure per tick
-  if (type === 'pickup') app.events.emit('pickup', { x: z.x, y: z.y });   // sound + particles through createFeel
+function onTrigger(type, z) {  // hoisted: no closure per tick
+  if (type === 'pickup') app.events.emit('pickup', { x: z.x, y: z.y });  // sound + particles through createFeel
   else if (type === 'enter' && z.id === 'cave') app.audio.setScene('cave');
 }
 // each tick, after hero.update:   zones.update(hero.body, onTrigger);
@@ -858,44 +886,48 @@ function onTrigger(type, z) {                        // hoisted: no closure per 
 `boxesOverlap(a, b, pad)` and `boxContains(b, x, y)` are the same tests for anything else (a hazard, a door, an
 enemy's reach). Boxes cover `[x, x + w)`: touching edges do not overlap.
 
-**Reaching something in the air.** A gap rule jumps at the edge; a gem above the path needs the jump timed so the arc
+#### Reaching something in the air
+
+A gap rule jumps at the edge; a gem above the path needs the jump timed so the arc
 passes through it. `jumpArc(feel)` simulates a full-height running jump with the controller's own rules (take-off,
 apex half-gravity, MAX_FALL, air acceleration) tick by tick; ask it whether jumping NOW touches the target:
 
 ```js
-const arc = jumpArc(hero.feel, { vx: hero.feel.RUN_MAX });   // PLATFORMER_FEEL: apex 43 px at tick 19, lands 80 px on
-const vi = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);   // the hero reads vi: hero.update(dt, vi)
-function driveTo(next) {                                     // next: the nearest box ahead still to reach, or null
+const arc = jumpArc(hero.feel, { vx: hero.feel.RUN_MAX });  // PLATFORMER_FEEL: apex 43 px at tick 19, lands 80 px on
+const vi = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);  // the hero reads vi: hero.update(dt, vi)
+function driveTo(next) {  // next: the nearest box ahead still to reach, or null
   const b = hero.body;
   vi.set('right', true);
   const now = !!next && hero.grounded && arc.reaches(next.x - b.x, next.y - b.y, next.w, next.h, b.w, b.h);
-  vi.set('jump', now || (hero.vy < 0 && vi.down('jump')));   // held while rising, released at the top: the arc's default
+  vi.set('jump', now || (hero.vy < 0 && vi.down('jump')));  // held while rising, released at the top: the arc's default
   vi.update();
 }
 ```
 
 `reaches` asks for the body to get 2 px into the box (the last argument, `inset`): the first take-off that only grazes
-it misses once the mover rounds to whole px (measured on five 6 px gems 20–42 px up: inset 0 missed 2, inset 2 caught
-all 5). `arc.tickAt(…)` gives the tick (−1 never); `arc.apex`, `arc.apexTick`, `arc.land` are the arc's numbers.
+it misses once the mover rounds to whole px. `arc.tickAt(…)` gives the tick (−1 never); `arc.apex`, `arc.apexTick`,
+`arc.land` are the arc's numbers.
 Make a new arc when the feel changes (a mode, a vehicle). Higher than `arc.apex` above the ground cannot be reached
 by a jump from the flat: put a step under it. Check a whole route in one Node run: `node-run.mjs main.js --params
 demo=1 --ticks 7200 --trace 60 --fields x,picked --until "s.done"` (formats.md §3).
 
-**Slopes at any angle, slide, walls.** Tile slopes are 45°. Any other angle comes from a heightfield ground (a surface y
+#### Slopes at any angle, slide, walls
+
+Tile slopes are 45°. Any other angle comes from a heightfield ground (a surface y
 per px column) added to the mover world; paint the art from the same numbers so picture and collision agree:
 
 ```js
 const world = createMoverWorld(createTilemap(parseGrid(rows), { walls: false }));
-const ground = world.addGround(createHeightfield({ width: levelW }));        // { bottom: true } for overhangs
-ground.fromPoints([[0, 300], [240, 300], [330, 250], [420, 250], [450, 300], [800, 300]]);   // straight runs, any angle
-ground.clear(600, 640);                                                        // a gap
+const ground = world.addGround(createHeightfield({ width: levelW }));  // { bottom: true } for overhangs
+ground.fromPoints([[0, 300], [240, 300], [330, 250], [420, 250], [450, 300], [800, 300]]);  // straight runs, any angle
+ground.clear(600, 640);  // a gap
 const hero = createPlatformer(world, 40, 260, { feel: { STEP_UP: 2, SLIDE_ANGLE: 38, WALL_SLIDE_MAX: 70, WALL_JUMP_X: 170 } });
 // bake: for (let x = 0; x < P.w; x++) { const y = ground.yAt(x); if (y === y) P.rect(x, y, 1, P.h - y, ROCK[6]); }
 ```
 
 | feel key (default) | meaning | try |
 |---|---|---|
-| `STEP_UP` (1) | px a run climbs per px: 1 = 45°, 2 ≈ 63°; steeper is a wall. Descents are followed as steep as the ground | 2 for hills |
+| `STEP_UP` (1) | px a run climbs per px: 1 = 45°, 2 ≈ 63°; steeper is a wall. Also the tallest kerb a walk climbs: 8 walks over one-tile steps. Descents are followed as steep as the ground | 2 for hills |
 | `SLIDE_ANGLE` (0 = off) | ground steeper than this (degrees) slides the body downhill at `SLIDE_ACCEL` (700) up to `SLIDE_MAX` (240); a rise that steep is a wall it stands at; jump works while sliding | 38–45 |
 | `WALL_SLIDE_MAX` (0 = off) | airborne, falling, pressing into a wall: the fall is capped at this px/s | 60–80 |
 | `WALL_JUMP_X` / `WALL_JUMP_Y` (0 = off / 270) | jump in the air within `WALL_REACH` (2) px of a wall, or `WALL_COYOTE` (0.08 s) after leaving it: kick away at X, up at Y; input toward that wall is ignored for `WALL_JUMP_LOCK` (0.14 s) | 150–180 / 260–290 |
@@ -904,7 +936,9 @@ New events: `walljump` {x, y, dir}, `slide` {on}, `wallslide` {on}; `hero.anim.s
 `hero.anim.slope` (dy/dx underfoot, + = down to the right) tilts a rig. `hero.body.groundSlope` is the same for any
 actor; `groundMat` is the heightfield's `material` (footstep sounds).
 
-**Feel at run time: modes and vehicles.** `createPlatformer` reads its feel object every tick, so a mode switch swaps
+#### Feel at run time: modes and vehicles
+
+`createPlatformer` reads its feel object every tick, so a mode switch swaps
 the numbers in place — no second controller:
 
 ```js
@@ -929,12 +963,12 @@ Start each patch from `PLATFORMER_FEEL` (as above) so a key one mode set never l
 const settings = createStore({
   key: 'myproject.settings', version: 2,
   defaults: { volume: 0.8, quality: 'auto', textScale: 1 },
-  migrate: (data, from) => (from < 2 ? { ...data, textScale: 1 } : data),     // once per version step
+  migrate: (data, from) => (from < 2 ? { ...data, textScale: 1 } : data),  // once per version step
   sanitize: (d) => ({ ...d, volume: Math.min(1, Math.max(0, +d.volume || 0)) }),
 });
 settings.load();
 settings.set('volume', 0.5);
-settings.saveSoon();            // written after 30 ticks of quiet: call settings.tick() once per tick
+settings.saveSoon();  // written after 30 ticks of quiet: call settings.tick() once per tick
 ```
 
 It never throws; `settings.persistent` says whether storage really works. Unknown keys survive (a newer build's
@@ -971,20 +1005,17 @@ Measured on a laptop GPU (ANGLE / Metal) unless noted; treat as orders of magnit
 - Batch styles are sticky PER FIELD: a style without `emis` inherits the previous primitive's glow. Give every style
   all of `z occ emis emisGI outline shade`.
 - The scene camera reaches `r.begin` before `render` runs: move a film camera in `camera.interp` (formats.md §5),
-  not in `render`. A scrolling scene uses `createCamera` (the starter does): `cam.update(dt, box)` in `update` with a
-  box `{ x, y, w, h, vx?, onGround? }` — a platformer's `hero.body` works as it is — and `scene.camera = cam`.
-- `createParticles`, springs and chains simulate: they cannot loop or seek exactly unless replayed; use
-  `loopParticles` / closed-form motion in films.
+  not in `render`. A scrolling scene uses `createCamera`: `cam.update(dt, box)` in `update` with a box `{ x, y, w,
+  h, vx?, onGround? }` (a platformer's `hero.body` works as it is) and `scene.camera = cam`.
+- `createParticles`, springs and chains simulate: they loop or seek only when replayed (films: `loopParticles`).
 - `ctx.toLayer` assumes a camera centred on the point; with a locked camera at (0, 0) layer px = screen px at any
-  parallax — paint each layer in its own px. Keep background parallax < 1 even when locked (a layer at exactly 1
-  joins the play plane's scroll class).
+  parallax. Keep background parallax < 1 even when locked (a layer at exactly 1 joins the play plane's scroll class).
 - `env.palette` as an array must be the same array every frame (LUT cache by identity).
 - Sky and light colours pass the palette snap: put them (or near tones) in the palette, or they snap to an unrelated
   ramp.
 - `menu.draw` centres by default (§10.4).
-- A loop started before the first user gesture returns a PENDING handle (`playing: true, pending: true`) that starts
-  on unlock; one-shots before the gesture are dropped (sound.md §1).
-- `audio: { … }` fetches a manifest only with `manifestUrl`; without one every id plays its synth stand-in (sound.md §2).
+- Sound before the first user gesture: a loop returns a PENDING handle that starts on unlock, one-shots are dropped
+  (sound.md §1); with no `manifestUrl` every id plays its synth stand-in (sound.md §2).
 - Importing from `pixelcore.js` pulls all 146 engine modules (≈ 2.5 MB as a single file). When download size matters,
   import from the modules themselves (`./engine/gfx/renderer.js`, `./engine/world/bake.js`, …): the §2 renderer-only
   page drops to 36 engine modules, ≈ 0.8 MB (`build-single.mjs` prints both numbers for yours).
@@ -1008,15 +1039,17 @@ arguments throw instead, §5.) After 6 s the scripts print a `[busy]` line while
 **Time a bake, or step the game, in Node** (no browser, no GPU):
 
 ```sh
-node $S/scripts/node-run.mjs main.js                       # per-stage bake ms of the first scene
+node $S/scripts/node-run.mjs main.js  # per-stage bake ms of the first scene
 node $S/scripts/node-run.mjs main.js --ticks 3600 --state  # one minute of game time, then __px.state() as JSON
-node $S/scripts/node-run.mjs main.js --params 'demo=1' --ticks 5400 --state   # does the autopilot finish the level?
-node $S/scripts/node-run.mjs main.js --params 'demo=1' --ticks 5400 --trace 30 --fields x,y,vx   # a row every 0.5 s
-node $S/scripts/node-run.mjs main.js --params 'demo=1' --ticks 9000 --until 's.done'            # the tick it happens
+node $S/scripts/node-run.mjs main.js --params 'demo=1' --ticks 5400 --state  # does the autopilot finish the level?
+node $S/scripts/node-run.mjs main.js --params 'demo=1' --ticks 5400 --trace 30 --fields x,y,vx  # a row every 0.5 s
+node $S/scripts/node-run.mjs main.js --params 'demo=1' --ticks 9000 --until 's.done'  # the tick it happens
 ```
 
 `--trace n` prints the named `inspect()` fields (default: every number and flag) every n ticks of ONE run, instead
-of one full bake per probe; `--until <expr>` (`s` = `__px.state()`) stops at the first tick it is true.
+of one full bake per probe; `--until <expr>` (`s` = `__px.state()`) stops at the first tick it is true; `--hold
+<a,b>` holds input actions for the whole run (`--hold right`: where a hero with one direction held stops; an action
+the page lacks is exit 2); `--json <file>` holds the `--trace` rows as `trace: [{ tick, …fields }]`.
 
 It loads the page's own module with a small DOM stand-in; `createApp` gets a null renderer (`app/headless.js`), so
 `enter` bakes, `update` simulates and `render` / `drawUi` draw nothing. A hang is paused after `--timeout` seconds
@@ -1041,8 +1074,8 @@ cat > steps.json <<'JSON'
 [ { "goto": "index.html?paused=1&mute=1" }, { "waitFor": "window.__px && __px.ready" },
   { "eval": "__px.step(300); __px.state()" }, { "eval": "__px.boxes()" } ]
 JSON
-node $S/scripts/harness.mjs run steps.json      # prints each eval's JSON
-node $S/scripts/shot.mjs index.html --out shots/hero.png --step 300 --box hero --scale 2   # + shots/hero_box-hero.png
+node $S/scripts/harness.mjs run steps.json  # prints each eval's JSON
+node $S/scripts/shot.mjs index.html --out shots/hero.png --step 300 --box hero --scale 2  # + shots/hero_box-hero.png
 ```
 
 In devtools: `__px.pause(); __px.step(1); __px.state()`; `__px.time(t)` seeks. `__px.boxes()` adds `vx, vy` (view px).

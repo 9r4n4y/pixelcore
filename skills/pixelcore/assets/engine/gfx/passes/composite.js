@@ -463,7 +463,12 @@ export function createCompositePass(gl, caps, size) {
       if (nAreas > 0) { gl.uniform4fv(L.u_area, E.area); gl.uniform4fv(L.u_areaCol, E.areaCol); gl.uniform4fv(L.u_areaK, E.areaK); gl.uniform3fv(L.u_areaLv, E.areaLv); }
       // env.rim (light from behind on silhouette edges) and env.fog.layers (a background band's own fog): off = zeros
       gl.uniform4fv(L.u_rimCol, E.rimCol);
-      if (E.rimCol[3] > 0.5) { gl.uniform4fv(L.u_rim, E.rim); gl.uniform4fv(L.u_rimK, E.rimK); gl.uniform4fv(L.u_rimP, E.rimP); }
+      if (E.rimCol[3] > 0.5) {
+        gl.uniform4fv(L.u_rim, E.rim); gl.uniform4fv(L.u_rimK, E.rimK); gl.uniform4fv(L.u_rimP, E.rimP);
+        // the play layers' extent (world px) in buffer px: buffer px (1, 1) is world px camI
+        const pe = E.playExt;
+        gl.uniform4i(L.u_rimExt, pe[0] - E.camI[0] + 1, pe[1] - E.camI[1] + 1, pe[2] - E.camI[0] + 1, pe[3] - E.camI[1] + 1);
+      }
       gl.uniform4fv(L.u_fogL, E.fogL);
       gl.uniform4fv(L.u_fogLK, E.fogLK);
       if (nPts > 0) {

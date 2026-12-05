@@ -40,8 +40,20 @@
 //   * seams: where two parts touch, the part BEHIND gets its darkest step along the joint (an arm reads over a coat of
 //     the same ramp). `join: '<earlier part>'` makes two parts one mass (no seam, shaded as one form); `seam: false`
 //     drops only the seam.
-//   * `pattern(u, v)` per part: extra steps from rest-space coordinates (stripes, patches, a hem band).
-//   * `flat: true`: one tone (eyes, buttons, emissive parts you draw over).
+//   * `pattern(u, v)` per part: extra steps from rest-space coordinates (stripes, patches, a hem band). In a view
+//     narrower than a three-quarter one u is read at 0.7 px per unit (no 1 px combs): a part on the centre plane
+//     from the figure's centre line, a part placed with `fig.z()` round the middle of its own u extent, at its own
+//     width, and mirrored on the −z side in a front or back view, so twins show mirrored slices of their own
+//     pattern (a pattern that must show whole on an end-on plate depends on v only). The steps are
+//     ADDED to the form tone and the sum CLAMPS at the ramp's ends: with the default mid step the shade side already
+//     sits at step 1 or 0, so a −1 or −2 mark fades or vanishes there (and a +2 mark on the lit edge). A mark that
+//     must hold all round the part needs room under the mid tone: `base: 3` on a 5–6 colour ramp, `base: 4` on 8,
+//     or a darker part of its own drawn on top.
+//   * `flat: true`: one tone (eyes, buttons, straps, seals, emissive parts you draw over); figureCheck does not ask
+//     a flat part for form tones.
+//   * no lone px: an inside cell whose colour none of its 8 neighbours shows takes the tone most of its 4 neighbours
+//     in the same part have. Form tones and the cells a pattern changed are cleaned apart (a mark takes a tone only
+//     from its own cells), so a 1 px fleck in a pattern stays as drawn; flat parts are left alone.
 //   * `finish: 'metal'`: hard, high-contrast bands instead of the soft matte ones: highlight (+2), lit (+1), a DARK
 //     reflection band right after the highlight (−2), mid, shadow (−1) and a bounce rim on the far edge (+1). Use a
 //     6–8 step ramp with `base: 3`. `finish: 'gloss'`: the matte bands plus a narrow +2 highlight on the lit edge
@@ -55,7 +67,11 @@
 // nearer the camera in the side view): in a front view a part at z slides sideways by z · sin(yaw), opposite the
 // facing (the near arm ends up on the far side from the way the figure faces), in a back view toward it. Give every
 // paired part its real lateral place (shoulders ±shoulder half-width, hips, eyes ±a third of the head), or a front
-// view is a squeezed profile.
+// view is a squeezed profile. A part placed with `fig.z` and drawn as an ellipse or a polygon WITHOUT `fig.solid(k)`
+// has no width in a front or back view (it is a plate seen edge-on, 0–1 px): wrap it in `fig.solid(k)`, k = its
+// width across / its depth along u (0.3–0.5 a flat bag or plate). `fig.squeezed` names the parts that were not.
+// It marks parts placed with `fig.z` only: an ellipse or a polygon on the centre line drawn without `fig.solid(k)`
+// has no px in a front or back view either (a part on the back is gone from the back view), and is not marked.
 //
 // Masses through a turn: `fig.solid(k)` before the shapes of a mass: ellipses and polygons that follow are treated as
 // ellipsoids k times as WIDE ACROSS (seen from the front) as they are deep along u: 1 round (a head, a dome), 1.2–1.4
@@ -156,6 +172,27 @@ import { createTwoBone, solveTwoBone } from './ik.js';
  * @property {(batch: { rect: (x: number, y: number, w: number, h: number, c: number) => any }, x: number, y: number) => void} draw
  * @property {(out?: FigureStats) => FigureStats} stats   size and detail of the last finish() (check against the tables in
  *                                                     references/characters.md: height, colours, tones per part)
+ * @property {{ key0: Uint8Array, steps: Uint8Array, flat: Uint8Array, dim: Uint8Array, base: Uint8Array }} info
+ *           per part id, read only: the part's first colour key (a cell's ramp step = G.tone − key0), its ramp length,
+ *           flat 0 | 1, dim and mid step (checks)
+ * @property {Uint8Array} squeezed                      per part id, since begin(): 1 = an ellipse or polygon of 4+ px was
+ *                                                     put at a lateral place (fig.z) without fig.solid in a view that
+ *                                                     narrows it under a third (it is 0–1 px wide there)
+ * @property {RigFacts | null} rig                      what a body plan says about itself for the view checks of
+ *                                                     readable.js (null on a figure built by hand)
+ */
+
+/**
+ * @typedef {Object} RigFacts   set by createPlan / createBiped / createQuadruped on their figure; part NAMES
+ * @property {string[]} legs    limb parts that stand on the ground      @property {string[]} feet   their foot parts
+ * @property {string[]} head    the head's parts                         @property {string[]} face   parts that belong to
+ *           the face (a snout, a bill, a muzzle): they must not show on the head from behind
+ * @property {Array<[string, string]>} pairs   near and far twin of each thin limb pair (the limb-split rule)
+ * @property {{ want: number, on: Uint8Array, x: Int32Array, y: Int32Array, w: number, h: number } | null} eyes
+ *           eye rects of the last build, root-relative px; want = how many the body has (0–2), on = drawn or not
+ * @property {Float64Array} v   [0] leg instances that stand on the ground in this pose, [1] the largest part of a px
+ *           by which the last build's body offset left the whole-px grid (0 unless the rig runs `smooth`),
+ *           [2] 1 while every standing leg has a foot or a paw of its own
  */
 
 /**
@@ -226,7 +263,60 @@ export function createFigure(o) {
 
   // frame state in a typed array: doubles in closure variables are boxed (allocated) on every write
   const ST = new Float64Array(5);                  // zNow, px0, solidK, frontNow, slideK
+  const squeezed = new Uint8Array(MAXP), fixT = new Uint8Array(W * H);
+  const marked = new Uint8Array(W * H);            // per cell: 1 = a pattern changed this cell's tone (its marks are kept as drawn)
+  /** an ellipse or polygon `wide` rest px across is being put: note it when it sits off the centre plane, is not solid and this view narrows it under a third */
+  const noteSqueeze = (/** @type {number} */ id, /** @type {number} */ wide) => {
+    if (ST[SK] > 0 || ST[Z_] === 0 || wide < 4) return;
+    const t = FR.turn < 0 ? -FR.turn : FR.turn;
+    if (t < 0.34) squeezed[id] = 1;
+  };
   const Z_ = 0, PX0 = 1, SK = 2, FRONT = 3, SLIDE = 4;
+  // OWN FRAMES. The pattern of a shape placed off the centre plane (fig.z) is read in that part's own frame: round
+  // the middle of the part's own u extent at that lateral place, at the scale the part is drawn at (never under 0.7 px
+  // per unit), mirrored on the −z side toward a front or back view, so twins show mirrored slices of their own
+  // pattern. own[cell] names the frame (0 = the figure's centre frame); OF holds per frame the inverse pose matrix
+  // (6), the centre uc, the scale, the u extent (lo, hi), |turn|, front, the widest solid k, z, the frame's pivot
+  // (2), the screen step per unit of u (2) and the anchor: where (uc, 0) lies on the grid (2). Kept only for parts
+  // that have a pattern; nOwn = frames in use this build (0: nothing is tagged and nothing is read).
+  const TMP = 255, NF = 64, FN = 20;
+  const own = new Uint8Array(W * H), OF = new Float64Array(NF * FN), ownId = new Uint8Array(NF), OI = new Float64Array(3), MO = new Float64Array(6), MOi = new Float64Array(6);
+  let nOwn = 0;
+  /** the frame index for a shape of part id put now at lateral place OI[0], spanning u OI[1]..OI[2] (0 = the centre frame) */
+  function ownFrame(/** @type {number} */ id) {
+    const z = OI[0];
+    if (z === 0) return 0;
+    const t = FR.turn, a = t < 0 ? -t : t, px = FR.px;
+    FR.px = ST[PX0] + z * ST[SLIDE];
+    if (a < TMIN) FR.turn = t < 0 ? -TMIN : TMIN;
+    poseAffine(MO, FR); affineInverse(MO, MOi);
+    FR.turn = t; FR.px = px;
+    let f = 0;
+    for (let e = nOwn; e >= 1 && f === 0; e--) {
+      const o = e * FN;
+      if (ownId[e] === id && OF[o] === MOi[0] && OF[o + 1] === MOi[1] && OF[o + 2] === MOi[2] && OF[o + 3] === MOi[3] && OF[o + 4] === MOi[4] && OF[o + 5] === MOi[5]) f = e;
+    }
+    if (f === 0) {
+      if (nOwn >= NF - 1) return 0;
+      f = ++nOwn; ownId[f] = id;
+      const o = f * FN;
+      for (let k = 0; k < 6; k++) OF[o + k] = MOi[k];
+      OF[o + 8] = OI[1]; OF[o + 9] = OI[2]; OF[o + 10] = a; OF[o + 11] = ST[FRONT]; OF[o + 12] = ST[SK]; OF[o + 13] = z;
+      // the anchor moves with the TRUE turn width (0 in an exact front or back view, where the drawn frame holds
+      // TMIN): there the anchors of a ±z pair are mirror images to the bit, and so are their patterns
+      const tk = a < TMIN ? a / TMIN : 1;
+      OF[o + 14] = MO[2]; OF[o + 15] = MO[5]; OF[o + 16] = MO[0] * tk; OF[o + 17] = MO[3] * tk;
+      return f;
+    }
+    const o = f * FN;
+    if (OI[1] < OF[o + 8]) OF[o + 8] = OI[1]; if (OI[2] > OF[o + 9]) OF[o + 9] = OI[2]; if (ST[SK] > OF[o + 12]) OF[o + 12] = ST[SK];
+    return f;
+  }
+  /** the cells of the box that the last grid call put as TMP become part id in frame f */
+  function retag(/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ id, /** @type {number} */ f) {
+    const xa = x0 < 1 ? 1 : x0, xb = x1 > W - 2 ? W - 2 : x1, ya = y0 < 1 ? 1 : y0, yb = y1 > H - 2 ? H - 2 : y1, pa = G.part;
+    for (let y = ya; y <= yb; y++) { const row = y * W; for (let x = xa; x <= xb; x++) if (pa[row + x] === TMP) { pa[row + x] = id; own[row + x] = f; } }
+  }
   ST[PX0] = ox + 0.5;
   const TMIN = 0.02;   // the narrowest turn width the frame uses (a 0 width is singular; tiny widths make 1 px pillars)
   /** width factor of a solid shape: an ellipsoid ST[SK] (solid k) times as wide across as deep, seen at this yaw (1 = no change) */
@@ -250,6 +340,7 @@ export function createFigure(o) {
   /** @type {Figure} */
   const F = {
     part: Object.freeze(part), colors, G, M, Mi, facing: 1, turn: 1, rot: 0, front: 0, joint,
+    info: { key0, steps: nSteps, flat, dim, base }, squeezed, rig: null,
 
     begin(p) {
       FR.sx = p?.sx ?? 1; FR.sy = p?.sy ?? 1; FR.shear = p?.shear ?? 0; FR.rot = p?.rot ?? 0;
@@ -267,6 +358,8 @@ export function createFigure(o) {
       ST[Z_] = 0; ST[PX0] = FR.px; ST[SK] = 0;
       refresh();
       G.clear();
+      squeezed.fill(0);
+      if (nOwn) { own.fill(0); nOwn = 0; }
     },
 
     reframe(p) {
@@ -306,13 +399,21 @@ export function createFigure(o) {
 
     capsule(u0, v0, u1, v1, r0, r1, id) {
       affineApply(M, u0, v0, A); affineApply(M, u1, v1, B);
-      G.capsule(A[0], A[1], B[0], B[1], r0, r1, id);
+      if (pattern[id] === null || (ST[Z_] === 0 && nOwn === 0)) { G.capsule(A[0], A[1], B[0], B[1], r0, r1, id); return; }
+      const rm = r0 > r1 ? r0 : r1;
+      OI[0] = ST[Z_]; OI[1] = (u0 < u1 ? u0 : u1) - rm; OI[2] = (u0 > u1 ? u0 : u1) + rm;
+      const f = ownFrame(id);
+      G.capsule(A[0], A[1], B[0], B[1], r0, r1, TMP);
+      retag(Math.floor((A[0] < B[0] ? A[0] : B[0]) - rm), Math.floor((A[1] < B[1] ? A[1] : B[1]) - rm), Math.ceil((A[0] > B[0] ? A[0] : B[0]) + rm), Math.ceil((A[1] > B[1] ? A[1] : B[1]) + rm), id, f);
     },
 
     ellipse(u, v, ru, rv, id, tilt = 0) {
       // solid: the ellipse is tested in a frame where rest u is stretched back by `sc`, so it keeps its width (and its
       // tilt) while the turn narrows u; the centre still moves with the turn
       const sc = solidScale(), isc = 1 / sc;
+      noteSqueeze(id, 2 * ru);
+      let f = -1;                                          // the pattern frame of these cells (−1: nothing to tag)
+      if (pattern[id] !== null && (ST[Z_] !== 0 || nOwn > 0)) { OI[0] = ST[Z_]; OI[1] = u - ru; OI[2] = u + ru; f = ownFrame(id); }
       // bounding box in grid space from the four axis ends, then a rest-space test per cell centre
       const c = Math.cos(tilt), s = Math.sin(tilt);
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -331,7 +432,7 @@ export function createFigure(o) {
           affineApply(Mi, x + 0.5, y + 0.5, A);
           const du = (A[0] - u) * isc, dv = A[1] - v;
           const a = (du * c + dv * s) * iu, b = (-du * s + dv * c) * iv;
-          if (a * a + b * b <= 1) G.put(x, y, id);
+          if (a * a + b * b <= 1) { G.put(x, y, id); if (f >= 0) own[y * W + x] = f; }
         }
       }
     },
@@ -340,13 +441,31 @@ export function createFigure(o) {
       const k = n < MAXP ? n : MAXP, sc = solidScale();
       let cu = 0;
       if (sc !== 1) { for (let i = 0; i < k; i++) cu += us[i]; cu /= k; }
+      else if (ST[Z_] !== 0 && ST[SK] <= 0) {
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < k; i++) { if (us[i] < lo) lo = us[i]; if (us[i] > hi) hi = us[i]; }
+        noteSqueeze(id, hi - lo);
+      }
       for (let i = 0; i < k; i++) { affineApply(M, cu + (us[i] - cu) * sc, vs[i], A); XS[i] = A[0]; YS[i] = A[1]; }
-      G.polyFill(XS, YS, k, id);
+      if (pattern[id] === null || (ST[Z_] === 0 && nOwn === 0)) { G.polyFill(XS, YS, k, id); return; }
+      let lo = Infinity, hi = -Infinity, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let i = 0; i < k; i++) {
+        if (us[i] < lo) lo = us[i]; if (us[i] > hi) hi = us[i];
+        if (XS[i] < x0) x0 = XS[i]; if (XS[i] > x1) x1 = XS[i]; if (YS[i] < y0) y0 = YS[i]; if (YS[i] > y1) y1 = YS[i];
+      }
+      OI[0] = ST[Z_]; OI[1] = lo; OI[2] = hi;
+      const f = ownFrame(id);
+      G.polyFill(XS, YS, k, TMP);
+      retag(Math.floor(x0) - 1, Math.floor(y0) - 1, Math.ceil(x1) + 1, Math.ceil(y1) + 1, id, f);
     },
 
     line(u0, v0, u1, v1, id, onlyEmpty = false) {
       affineApply(M, u0, v0, A); affineApply(M, u1, v1, B);
-      G.line(A[0], A[1], B[0], B[1], id, onlyEmpty);
+      if (pattern[id] === null || (ST[Z_] === 0 && nOwn === 0)) { G.line(A[0], A[1], B[0], B[1], id, onlyEmpty); return; }
+      OI[0] = ST[Z_]; OI[1] = u0 < u1 ? u0 : u1; OI[2] = u0 > u1 ? u0 : u1;
+      const f = ownFrame(id);
+      G.line(A[0], A[1], B[0], B[1], TMP, onlyEmpty);
+      retag(Math.floor(A[0] < B[0] ? A[0] : B[0]), Math.floor(A[1] < B[1] ? A[1] : B[1]), Math.floor(A[0] > B[0] ? A[0] : B[0]), Math.floor(A[1] > B[1] ? A[1] : B[1]), id, f);
     },
 
     limb(u0, v0, tu, tv, l1, l2, bend, r0, r1, r2, id) {
@@ -360,7 +479,14 @@ export function createFigure(o) {
 
     capsuleZ(u0, v0, z0, u1, v1, z1, r0, r1, id) {
       affineApply(M, u0, v0, A); affineApply(M, u1, v1, B);
-      G.capsule(A[0] + (z0 - ST[Z_]) * ST[SLIDE], A[1], B[0] + (z1 - ST[Z_]) * ST[SLIDE], B[1], r0, r1, id);
+      const ax = A[0] + (z0 - ST[Z_]) * ST[SLIDE], bx = B[0] + (z1 - ST[Z_]) * ST[SLIDE];
+      const zc = (z0 + z1) * 0.5;
+      if (pattern[id] === null || (zc === 0 && nOwn === 0)) { G.capsule(ax, A[1], bx, B[1], r0, r1, id); return; }
+      const rm = r0 > r1 ? r0 : r1;
+      OI[0] = zc; OI[1] = (u0 < u1 ? u0 : u1) - rm; OI[2] = (u0 > u1 ? u0 : u1) + rm;
+      const f = ownFrame(id);
+      G.capsule(ax, A[1], bx, B[1], r0, r1, TMP);
+      retag(Math.floor((ax < bx ? ax : bx) - rm), Math.floor((A[1] < B[1] ? A[1] : B[1]) - rm), Math.ceil((ax > bx ? ax : bx) + rm), Math.ceil((A[1] > B[1] ? A[1] : B[1]) + rm), id, f);
     },
 
     limbZ(u0, v0, z0, tu, tv, tz, l1, l2, bend, r0, r1, r2, id) {
@@ -384,6 +510,16 @@ export function createFigure(o) {
       FR.turn = (t < 0 ? -1 : 1) * (a > 0.7 ? a : 0.7); FR.px = ST[PX0];
       poseAffine(MP, FR); affineInverse(MP, MPi);
       FR.turn = t; FR.px = px;
+      for (let e = 1; e <= nOwn; e++) {
+        // centre and scale of each own frame: px per unit = the part's drawn width factor (a solid's √(cos² + k² sin²),
+        // else |turn|), 0.7 at least; the −z side turns over between the 0.7 width and the front / back view
+        const o = e * FN, ea = OF[o + 10], ef = OF[o + 11], ek = OF[o + 12];
+        const wide = ek > 0 ? Math.sqrt(ea * ea + ek * ek * ef * ef) : ea, per = wide > 0.7 ? wide : 0.7;
+        const flip = OF[o + 13] < 0 && ea < 0.7 ? (2 * ea) / 0.7 - 1 : 1;
+        const uc = (OF[o + 8] + OF[o + 9]) * 0.5;
+        OF[o + 6] = uc; OF[o + 7] = ((ea > TMIN ? ea : TMIN) / per) * flip;
+        OF[o + 18] = OF[o + 14] + OF[o + 16] * uc; OF[o + 19] = OF[o + 15] + OF[o + 17] * uc;
+      }
       classify();
       return G.emit(1, order);
     },
@@ -413,6 +549,16 @@ export function createFigure(o) {
   const seen = new Uint8Array(256), cols = new Int32Array(256);
 
   const partA = G.part, tone = G.tone, bb = G.bb;
+  const N4 = new Int32Array([-1, 1, -W, W]);
+
+  /** the steps part pattern `pf` adds at cell i (grid x, y): rest space through the pattern frame */
+  function patternAt(/** @type {(u: number, v: number) => number} */ pf, /** @type {number} */ i, /** @type {number} */ x, /** @type {number} */ y) {
+    const f = nOwn ? own[i] : 0;
+    if (f === 0) { affineApply(MPi, x + 0.5, y + 0.5, A); return pf(A[0], A[1]); }
+    // a part placed with fig.z(): its own frame, measured from its anchor (the grid place of its centre uc at v 0)
+    const o = f * FN, dx = x + 0.5 - OF[o + 18], dy = y + 0.5 - OF[o + 19];
+    return pf(OF[o + 6] + (OF[o] * dx + OF[o + 1] * dy) * OF[o + 7], OF[o + 3] * dx + OF[o + 4] * dy);
+  }
 
   function classify() {
     if (bb[2] < bb[0]) return;
@@ -422,6 +568,7 @@ export function createFigure(o) {
       for (let x = x0; x <= x1; x++) {
         const i = row + x, p = partA[i];
         if (p === 0) continue;
+        marked[i] = 0;
         // 1. silhouette outline (4-neighbour next to empty)
         if (partA[i - 1] === 0 || partA[i + 1] === 0 || partA[i - W] === 0 || partA[i + W] === 0) {
           let k = 1;
@@ -479,13 +626,56 @@ export function createFigure(o) {
             if (hitL > p && dL <= 2) st = st > 0 ? 0 : st - 1;
             s += st;
           }
-          if (!seamHere) { const pf = pattern[p]; if (pf) { affineApply(MPi, x + 0.5, y + 0.5, A); s += pf(A[0], A[1]); } }
+          if (!seamHere) { const pf = pattern[p]; if (pf) { const ps = patternAt(pf, i, x, y); if (ps !== 0) { s += ps; marked[i] = 1; } } }
         } else {
           const pf = pattern[p];
-          if (pf) { affineApply(MPi, x + 0.5, y + 0.5, A); s += pf(A[0], A[1]); }
+          if (pf) s += patternAt(pf, i, x, y);
         }
         tone[i] = key0[p] + (s < 0 ? 0 : s > n - 1 ? n - 1 : s);
       }
+    }
+    // 4. no lone px: an inside cell whose colour none of its 8 neighbours shows takes the tone most of its 4 neighbours
+    // in the same part have (the darker on a tie). Each sweep decides for every cell first (fixT), then writes; a
+    // second sweep catches a px the first one left alone or made. Form tones and a pattern's marks are cleaned apart: a
+    // cell the pattern changed takes a tone only from the mark's own cells and lends it to no other, so a band keeps
+    // one tone to its lit end and a 1 px fleck stays as drawn.
+    for (let sweep = 0; sweep < 2; sweep++) {
+      let lone = 0;
+      for (let y = y0; y <= y1; y++) {
+        const row = y * W;
+        for (let x = x0; x <= x1; x++) {
+          const i = row + x, p = partA[i];
+          fixT[i] = 0;
+          if (p === 0 || flat[p]) continue;
+          if (partA[i - 1] === 0 || partA[i + 1] === 0 || partA[i - W] === 0 || partA[i + W] === 0) continue;   // the outline
+          const c = colors[tone[i]];
+          let same = false;
+          for (let d = 0; d < 8; d++) if (colors[tone[i + NY[d] * W + NX[d]]] === c) { same = true; break; }
+          if (same) continue;
+          const lo = key0[p], hi = lo + nSteps[p], mk = marked[i];
+          let best = 0, bestN = 0;
+          for (let k = 0; k < 4; k++) {
+            const q = tone[i + N4[k]];
+            if (partA[i + N4[k]] !== p || q < lo || q >= hi || marked[i + N4[k]] !== mk) continue;
+            let m = 0;
+            for (let e = 0; e < 4; e++) if (partA[i + N4[e]] === p && tone[i + N4[e]] === q && marked[i + N4[e]] === mk) m++;
+            if (m > bestN || (m === bestN && q < best)) { bestN = m; best = q; }
+          }
+          if (bestN > 0) { fixT[i] = best; lone++; }
+        }
+      }
+      if (!lone) break;
+      // two lone cells side by side would trade tones for ever: where the cell a tone comes from is changing too, only
+      // the lighter of the two changes (the pair ends on the darker tone)
+      for (let y = y0; y <= y1; y++) {
+        const row = y * W;
+        for (let x = x0; x <= x1; x++) {
+          const i = row + x, q = fixT[i];
+          if (q === 0 || q < tone[i]) continue;
+          for (let k = 0; k < 4; k++) { const j = i + N4[k]; if (fixT[j] !== 0 && tone[j] === q && partA[j] === partA[i] && marked[j] === marked[i]) { fixT[i] = 0; break; } }
+        }
+      }
+      for (let y = y0; y <= y1; y++) { const row = y * W; for (let x = x0; x <= x1; x++) if (fixT[row + x]) tone[row + x] = fixT[row + x]; }
     }
   }
 

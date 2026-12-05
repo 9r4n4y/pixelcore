@@ -29,7 +29,9 @@
 //     thin ledge;
 //   * a free receiver (prop, wall, actor) marches two rays fanned ±`cast.spread` around the light
 //     direction for `cast.dist` px: both blocked = umbra (`cast.floor`), one = half tone, none = lit.
-//     The fan makes the half-tone band grow with the distance to the occluder (crisp at contact);
+//     The fan makes the half-tone band grow with the distance to the occluder. Where the band would be under a px
+//     wide (within 0.5 / spread px of the caster: 8 px at the default) the two rays are one and the edge is crisp,
+//     so a short shadow is all umbra; a form caster thinner than the fan is found by a ray down the middle;
 //   * a solid receiver (the face of a slab) first counts its own body above it: ≤ `cast.soak[0]` px
 //     = lit top, ≤ `cast.soak[1]` px = half tone, deeper = umbra; then the march continues from the
 //     slab's top so a ledge under another ledge is shaded too.
@@ -37,7 +39,8 @@
 // ledge that scrolled off the top of the view would stop shading, and the play plane would re-tone as the camera
 // moves. The play plane is one rigid layer, so its casters are a property of the SCENE:
 //   * setCasterMap(data, w, h, x, y) takes the scene's play layer as an RG8 mask in world px (r = z byte,
-//     g = occluder opacity; renderer.js freezeCast builds it from the baked layer and refreshes it after edits);
+//     g = occluder opacity; renderer.js freezeCast builds it from the baked layer and refreshes it after edits;
+//     the opacity of its non-solid px is rewritten in place: the slot mark, or 0);
 //     a second world-space texture holds the solid mask dilated 8 px toward the light (rebuilt when the mask or
 //     the light direction changes);
 //   * both marches read the STATIC casters from those textures at the tap's world position — the same answer at
@@ -81,7 +84,35 @@
 //   * it never shades itself: no soak, and the march of a px on it (or of an actor standing in front of it) first
 //     leaves the body before it looks for casters — only OTHER solids shade it;
 //   * it shades other receivers like any solid, but no farther than cast.casterDist px (default 48): under a low sun
-//     the shadow of a big mass would otherwise run the length of the scene.
+//     the shadow of a big mass would otherwise run the length of the scene. The length is measured from the RECEIVER
+//     to the caster, on every receiver: a px of a form caster that has another one up-light of it (a bar over a
+//     body, a cap's overhang, a second mass) is shaded only within casterDist px of that caster, never down the
+//     whole body behind it. A mover's cap (cast.actorDist) is measured the same way.
+//   * and no farther than ITS OWN BODY runs along the light × cast.casterThrow (default 1): the mask the march reads
+//     is a silhouette with no height, so the px of body behind the face that looks at the receiver stand for the
+//     caster's height. A bar 2 px thick throws 2 px × casterThrow, a low prop its own height × casterThrow, a tall
+//     mass the whole casterDist: on a ground seen from above each thing's shadow is as long as the thing is tall, and
+//     a rounded body throws a rounded one. AN UPRIGHT THROWS FROM ITS FOOT: where a ray comes in at the lowest px
+//     of a body, the body straight above that foot counts as well, so a pole 2 px thick under a side key throws a
+//     line as long as the pole is tall × casterThrow (up to casterDist) from its foot, not 2 px of it. Beside its
+//     length such a pole still shades only its thickness × casterThrow: the ground there is behind it.
+//     keyLight() writes casterThrow = cot(elevation) (a low key: long shadows, a
+//     high one: short) and casterDist, the cap. casterThrow 0 = no such limit: every form caster sweeps casterDist px
+//     whatever its size; an env that sets casterDist and no casterThrow gets exactly that (the length it names is the
+//     length every form caster throws). cast.self false (every solid a form caster) keeps the plain sweep too.
+//   * A COVER (occ byte OCC_COVER, 192: the upper part of the band) is a form caster that is exempt from that: an
+//     awning, a porch roof, a roof over an open side shades everything within casterDist px down-light of it however
+//     thin it is.
+//   * A MARK PAINTED ON A FORM CASTER belongs to it. One px holds one occ byte and the nearest paint owns it, so an
+//     occ-0 door, window, panel or band painted over a casting body would be a hole in its silhouette: a lit gap in
+//     its shadow, a break in its body's run, and the body above the hole shading the body below it. The caster mask
+//     (markSlots, when the map is set or edited) therefore marks every px that is no solid, lies between two px of a
+//     form caster in its row or in its column no more than slotReach px apart (24 as at 360) with nothing solid
+//     between, and sits AT THAT BODY'S DEPTH (within 8 depth bytes of both px). Such a px casts, counts in the run and
+//     is "own body" exactly like the caster round it, and is itself lit as part of it. What shows THROUGH a gap (the
+//     ground between two posts, a wall behind a ladder) lies at another depth and is left alone.
+//   A thing whose shadow must be longer than the cap, or lie apart from its body (a bar on posts), leaves the
+//   per-frame cast: occ 0 with contact shade, or a baked cast of its own (bakeCast).
 //
 // LightEnv fields read (all optional):
 //   env.sun.enabled        true      false → texture is all 1
@@ -113,7 +144,9 @@
 //   env.sun.cast.enabled   true      play-plane cast shadow (needs ctx.gAlbedo)
 //   env.sun.cast.dist      160       px marched toward the light
 //   env.sun.cast.floor     0.2       sun visibility in the umbra (the space under a ledge keeps form)
-//   env.sun.cast.spread    0.06      half-angle (tan) of the two-ray fan → penumbra ≈ 2·spread·distance px
+//   env.sun.cast.spread    0.06      half-angle (tan) of the two-ray fan → penumbra ≈ 2·spread·distance px, drawn from
+//                                    where it is a whole px wide (0.5 / spread px from the caster: nearer, the edge is
+//                                    crisp); 0 = every shadow edge crisp at any distance
 //   env.sun.cast.soak      [2.5, 6]  px of own body above a solid receiver: lit top / half tone / umbra
 //   env.sun.cast.floorFar  0.55      sun visibility in the umbra FAR from its caster: the floor rises in two
 //   env.sun.cast.near      [40, 88]  flat steps, at these distances (px, scaled default) to the first caster — dark right under a
@@ -121,7 +154,12 @@
 //   env.sun.cast.topDist   = dist    px marched from the LIT TOP of a slab (a solid receiver with no more than soak[0]
 //                                    px of its own body above it): shorter than `dist` = a ledge two storeys up no
 //                                    longer shades the tops below it (keeps the top : underside light ratio high)
-//   env.sun.cast.casterDist 48       px a FORM CASTER (occ OCC_CAST) throws its shadow (≤ dist)
+//   env.sun.cast.casterDist 48       the most px a FORM CASTER (occ OCC_CAST) throws its shadow (≤ dist), counted from the
+//                                    receiver; keyLight() writes it (48 up to 45° of elevation, shorter under a higher key)
+//   env.sun.cast.casterThrow 1       px of shadow a form caster throws per px of its own body along the light (its
+//                                    height on a ground seen from above), up to casterDist; keyLight() writes
+//                                    cot(elevation), 0.25 … 3. 0 = no such limit (every form caster throws casterDist),
+//                                    which is also the default of an env that sets casterDist itself and no casterThrow
 //   env.sun.cast.self      true      false = every solid is a form caster: none shades itself, each casts casterDist px
 //   env.sun.cast.actorDist – (no cap) px a MOVER throws its shadow: everything the frame drew that is not the play
 //                                    layer's own px (a figure, a carried prop, a Batch platform; needs the caster map
@@ -139,7 +177,7 @@ import { createProgram, createTarget, createTexture, drawFullscreen, FULLSCREEN_
 import { DEPTH } from '../depth.js';
 import { envDrift } from '../lightenv.js';
 import { unitOf } from '../../core/scale.js';
-import { OCC_CAST } from '../pixelbuf.js';
+import { OCC_CAST, OCC_COVER } from '../pixelbuf.js';
 import { SCROLL_CLASS } from '../shaders/common.glsl.js';
 import { MAX_CLS } from './gbuffer.js';
 
@@ -147,6 +185,9 @@ const STEPS = { high: 16, med: 12, low: 8 };
 /** px the solid mask is dilated toward the light = stride of the cast march: 8 at k = 1, scaled with the frame (4 … 16) @param {number} k */
 export const castStride = (k) => Math.min(16, Math.max(4, Math.round(8 * k)));
 const CAST_TAPS = 24;             // × the stride = longest cast march (192 px at k = 1)
+const RUN_TAPS = 16;              // px (then even steps) of a form caster's own body looked at behind its face
+/** the default of sun.cast.casterThrow: px of shadow a form caster throws per px of its own body along the light */
+export const CASTER_THROW = 1;
 /** z byte of an object-owned solid stamped into the caster map (renderer.js freezeCast): SURFACE + 1, used by nothing baked
  *  @param {import('../depth.js').DepthModel} D */
 export const objZByte = (D) => Math.round(D.Z.SURFACE * 255) + 1;
@@ -155,6 +196,57 @@ export const OBJ_ZB = objZByte(DEPTH);
 const f = (/** @type {number} */ n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 /** opacity range (occ byte / 255) that marks a FORM CASTER in the solid masks: OCC_CAST ± 24 */
 const FORM_LO = (OCC_CAST - 24) / 255, FORM_HI = (OCC_CAST + 24) / 255;
+/** opacity byte the caster mask gives a SLOT: a non-solid px that is a mark painted on a form caster (see the header) */
+const SLOT_BYTE = 64;
+/** depth bytes a slot may lie from the form-caster px on either side of it */
+const SLOT_Z = 8;
+/** px an opening in a form caster may span, along a row or a column, and still be a mark on it: 24 at k = 1 (6 … 48) @param {number} k */
+export const slotReach = (k) => Math.min(48, Math.max(6, Math.round(24 * k)));
+/**
+ * Mark the SLOTS of a caster mask inside a rectangle, in place. `m` is the RG8 mask (2 bytes a px: z byte, occluder
+ * opacity). A px with opacity under 128 becomes SLOT_BYTE when it lies between two form-caster px (opacity in the
+ * OCC_CAST band, z byte in zLo … zHi) of its own row, or of its own column, at most `reach` px apart with no solid
+ * between them, and its z byte is within SLOT_Z of both; every other non-solid px of the rectangle becomes 0.
+ * Reads up to `reach` px beyond the rectangle; allocates nothing.
+ * @param {Uint8Array} m @param {number} w @param {number} h the mask, px
+ * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 the rectangle (x1, y1 exclusive; clipped)
+ * @param {number} reach px @param {number} zLo @param {number} zHi z bytes of the play band
+ * @returns {number} px marked
+ */
+export function markSlots(m, w, h, x0, y0, x1, y1, reach, zLo, zHi) {
+  x0 = Math.max(0, x0 | 0); y0 = Math.max(0, y0 | 0); x1 = Math.min(w, x1 | 0); y1 = Math.min(h, y1 | 0);
+  if (x1 <= x0 || y1 <= y0) return 0;
+  const F0 = OCC_CAST - 24, F1 = OCC_CAST + 24;
+  let n = 0;
+  // every non-solid px of the rectangle starts unmarked
+  for (let y = y0; y < y1; y++) for (let x = x0, q = (y * w + x0) * 2 + 1; x < x1; x++, q += 2) if (m[q] < 128) m[q] = 0;
+  // two sweeps: along the rows (step 2 bytes), along the columns (step 2 w bytes). `last` = the form-caster px the
+  // run of non-solid px since then started after (-1: none, or a solid that is no form caster came between)
+  for (let pass = 0; pass < 2; pass++) {
+    const rows = pass === 0, a0 = rows ? y0 : x0, a1 = rows ? y1 : x1;           // the lines swept
+    const b0 = Math.max(0, (rows ? x0 : y0) - reach - 1), b1 = Math.min(rows ? w : h, (rows ? x1 : y1) + reach + 1), c0 = rows ? x0 : y0, c1 = rows ? x1 : y1;
+    const step = rows ? 2 : 2 * w;
+    for (let a = a0; a < a1; a++) {
+      let last = -1, lastZ = 0;
+      for (let b = b0, q = rows ? (a * w + b0) * 2 : (b0 * w + a) * 2; b < b1; b++, q += step) {
+        const op = m[q + 1];
+        if (op < 128) continue;
+        const z = m[q], form = op >= F0 && op <= F1 && z >= zLo && z <= zHi;
+        if (form && last >= 0 && b - last > 1 && b - last - 1 <= reach) {
+          // the px between `last` and b: marks on this caster where they sit at its depth
+          for (let c = Math.max(last + 1, c0), k = q - (b - c) * step; c < b && c < c1; c++, k += step) {
+            const zz = m[k];
+            if (m[k + 1] !== SLOT_BYTE && Math.abs(zz - z) <= SLOT_Z && Math.abs(zz - lastZ) <= SLOT_Z) { m[k + 1] = SLOT_BYTE; n++; }
+          }
+        }
+        if (form) { last = b; lastZ = z; } else last = -1;
+      }
+    }
+  }
+  return n;
+}
+/** the upper part of that band is a COVER (OCC_COVER): a form caster that throws casterDist px whatever its thickness */
+const COVER_LO = (OCC_CAST + OCC_COVER) / 2 / 255;
 /** cloud cookie: threshold on its noise sum that leaves the share c of the surface lit, c = 0, 0.1 … 1 (measured) */
 const CLOUD_THR = [0.95, 0.688, 0.627, 0.579, 0.537, 0.497, 0.458, 0.416, 0.369, 0.308, 0.06];
 /** @param {number} c lit share 0..1 → threshold on the cloud noise */
@@ -197,6 +289,9 @@ export function cloudShadowLevel(lx, ly, time, ck = {}, plane = {}) {
   return n >= thr + w ? 1 : n >= thr - w ? 0.5 : 0;
 }
 
+/** GLSL: is the mask value `v` the slot mark? @param {string} v */
+const SLOT_GLSL = (v) => `(${v} > ${f((SLOT_BYTE - 24) / 255)} && ${v} < ${f((SLOT_BYTE + 24) / 255)})`;
+
 /** GLSL: layer parallax as a step function of depth (depth.js PARALLAX_OF define). */
 const PARALLAX_GLSL = /* glsl */`
 float parallaxOf(float z) { return PARALLAX_OF(z); }`;
@@ -205,26 +300,30 @@ float parallaxOf(float z) { return PARALLAX_OF(z); }`;
 const solidZ = (D) => `z >= ${f(D.playMin - 0.004)} && z <= ${f(D.playMax + 0.02)}`;
 
 /** Caster-map pre-pass (WORLD space, on change only): the scene's solid mask dilated DIL px toward the light. r = any
- *  solid in [0, DIL) px, g = solid here; both hold the solid's occluder OPACITY (occ 255 = 1; the OCC_CAST band =
- *  a form caster), r the most opaque one in reach. */
+ *  caster in [0, DIL) px, g = what is here; both hold the solid's occluder OPACITY (occ 255 = 1; the OCC_CAST band =
+ *  a form caster), r the most opaque one in reach. A SLOT (a mark painted on a form caster: the mask's SLOT_BYTE)
+ *  casts as that caster does, so it counts as OCC_CAST in r; in g it keeps its own value (under 0.5: no solid). */
 const MAP_DILATE_FS = (/** @type {string} */ SOLID_Z, /** @type {number} */ DIL) => /* glsl */`#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D u_map;     // world px: r = z byte, g = occluder opacity
+uniform sampler2D u_map;     // world px: r = z byte, g = occluder opacity (${SLOT_BYTE} / 255: a slot)
 uniform vec2 u_toLight;
 out vec4 o_color;
-float solidAt(ivec2 q) {
+// x = what casts at q (a solid's opacity; a slot as a form caster), y = what is there (a solid's opacity, the slot mark, 0)
+vec2 castAt(ivec2 q) {
   vec2 t = texelFetch(u_map, q, 0).rg;
   float z = t.r;
-  return (${SOLID_Z} && t.g >= 0.5) ? t.g : 0.0;
+  if (t.g >= 0.5) { float a = (${SOLID_Z}) ? t.g : 0.0; return vec2(a, a); }
+  return ${SLOT_GLSL('t.g')} ? vec2(${f(OCC_CAST / 255)}, t.g) : vec2(0.0);
 }
 void main() {
   ivec2 ip = ivec2(gl_FragCoord.xy), hi = textureSize(u_map, 0) - 1;
-  float own = solidAt(ip), m = own;
+  vec2 own = castAt(ip);
+  float m = own.x;
   for (int j = 1; j < ${DIL}; j++) {
     if (m > ${f(FORM_HI)}) break;
-    m = max(m, solidAt(clamp(ip + ivec2(floor(u_toLight * float(j) + 0.5)), ivec2(0), hi)));
+    m = max(m, castAt(clamp(ip + ivec2(floor(u_toLight * float(j) + 0.5)), ivec2(0), hi)).x);
   }
-  o_color = vec4(m, own, 0.0, 1.0);
+  o_color = vec4(m, own.y, 0.0, 1.0);
 }`;
 
 /**
@@ -266,7 +365,7 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D u_gAux;     // r = z byte, g = emissive, ba = normal
 uniform sampler2D u_occ;      // the FRAME's play-plane solids, dilated (r = within ${DIL} px toward the light, g = here)
 uniform sampler2D u_map;      // WORLD px, the scene's play layer: r = z byte, g = occluder opacity
-uniform sampler2D u_mapOcc;   // WORLD px, the scene's solids dilated like u_occ
+uniform sampler2D u_mapOcc;   // WORLD px, the scene's solids dilated like u_occ (g under 0.5: 0, or the mark of a slot in a form caster)
 uniform ivec4 u_mapRect;      // xy: map texel = buffer px + xy, zw = map size - 1 (z < 0: no caster map)
 uniform vec2  u_camera;       // integer world px of buffer pixel (1,1)
 uniform vec2  u_toLight;      // unit vector receiver -> light (screen space, y down)
@@ -281,6 +380,7 @@ uniform vec2  u_soak;         // px of own body above a solid receiver: x = stil
 uniform vec3  u_castFar;      // x umbra floor far from the caster, y / z = caster distances (px) of the two steps toward it
 uniform float u_castTop;      // px marched from the lit top of a slab (<= u_cast.x)
 uniform vec2  u_form;         // x = px a form caster (occ OCC_CAST) throws its shadow, y = 1: every solid is one (cast.self false)
+uniform float u_formRun;      // px of shadow a form caster throws per px of its own body along the light (0 = no such limit)
 uniform float u_actor;        // px a mover (a frame px that is not the play layer's own) throws its shadow (1e4 = no cap)
 uniform vec4  u_cloud;        // x = 1: the cookie is CLOUD SHADOW, y = aspect on the play plane, z = on the planes behind, w = half-tone band (noise units)
 out vec4 o_color;
@@ -291,6 +391,8 @@ uniform ivec2 u_clsScroll[MAX_CLS];   // per scroll class: layer px = buffer px 
 uniform vec2  u_clsPar[MAX_CLS];      // per scroll class: parallax
 // a solid of the masks that keeps its own light (the OCC_CAST band of occluder opacity, or every solid)
 bool isForm(float v) { return v > 0.5 && (u_form.y > 0.5 || (v > ${f(FORM_LO)} && v < ${f(FORM_HI)})); }
+// the BODY of a form caster: its solid px, and the marks painted on it (the mask's slots: no solids, yet part of it)
+bool isBody(float v) { return isForm(v) || ${SLOT_GLSL('v')}; }
 
 uint hashu(ivec2 p) {
   uint h = (uint(p.x) * 0x27d4eb2du) ^ (uint(p.y) * 0x165667b1u);
@@ -392,20 +494,55 @@ float casterAt(ivec2 q, ivec2 hi, float d) {
   return o;
 }
 
-// The exact px from a march sample to the solid its dilated value saw (0 … ${DIL - 1}): the march steps ${DIL} px at a
-// time, so without it the distance to a caster would depend on where in a stride the receiver sits.
+// The exact px from a march sample to the caster its dilated value saw (0 … ${DIL - 1}; a solid, or a slot of a form
+// caster): the march steps ${DIL} px at a time, so without it the distance to a caster would depend on where in a
+// stride the receiver sits.
 float aheadTo(ivec2 q, ivec2 hi) {
-  for (int j = 0; j < ${DIL}; j++) if (occAt(q + ivec2(floor(u_toLight * float(j) + 0.5)), hi).y > 0.5) return float(j);
+  for (int j = 0; j < ${DIL}; j++) { float v = occAt(q + ivec2(floor(u_toLight * float(j) + 0.5)), hi).y; if (v > 0.5 || ${SLOT_GLSL('v')}) return float(j); }
   return float(${DIL - 1});
 }
 
+// Does the FORM CASTER a march sample saw at q (dilated: its face is aheadTo px on) shade a receiver t px from q?
+// Only within u_form.x px of its face, and (unless it is a cover) only as far as its own body runs along the light ×
+// u_formRun: the body must go on for (distance / u_formRun) px behind that face, or, where the face is the body's
+// foot, straight above it. Looked at px by px up to ${RUN_TAPS} px, in ${RUN_TAPS} even
+// steps past that (a slot narrower than a step does not end a long body).
+bool formHit(ivec2 q, ivec2 hi, float t) {
+  float a = aheadTo(q, hi), d = t + a;
+  if (d > u_form.x) return false;
+  if (u_formRun <= 0.0 || u_form.y > 0.5) return true;
+  if (occAt(q + ivec2(floor(u_toLight * a + 0.5)), hi).y > ${f(COVER_LO)}) return true;   // a cover: the plain sweep
+  float need = d / u_formRun;
+  if (need <= 1.0) return true;
+  float st = max(1.0, ceil(need / ${f(RUN_TAPS)}));
+  bool along = true;
+  for (int j = 1; j <= ${RUN_TAPS}; j++) {
+    float r = float(j) * st;
+    if (r >= need) break;
+    if (!isBody(occAt(q + ivec2(floor(u_toLight * (a + r) + 0.5)), hi).y)) { along = false; break; }
+  }
+  if (along) return true;
+  // AN UPRIGHT. The ray came in at the body's FOOT (no body 2 px under the face): what stands for the caster's height
+  // is the body straight above the foot, whatever the light's side angle. A pole 2 px thick under a side key has
+  // 2 px of body along the light and its whole height above its foot.
+  ivec2 face = q + ivec2(floor(u_toLight * a + 0.5));
+  if (isBody(occAt(face + ivec2(0, 1), hi).y) && isBody(occAt(face + ivec2(0, 2), hi).y)) return false;
+  for (int j = 1; j <= ${RUN_TAPS}; j++) {
+    float r = float(j) * st;
+    if (r >= need) break;
+    if (!isBody(occAt(face - ivec2(0, int(r)), hi).y)) return false;
+  }
+  return true;
+}
+
 // Play-plane cast shadow → sun visibility in {floor, half tone, 1}. here = the solid under this px (its opacity; 0 =
-// none): on a FORM CASTER — its own face, or an actor standing in front of it — the march first leaves that body.
+// none; the slot mark on a px painted over a form caster): on a FORM CASTER — its own face, a mark on it, or an
+// actor standing in front of it — the march first leaves that body.
 float castTerm(ivec2 ip, ivec2 size, bool solid, float here) {
   ivec2 hi = size - 1;
   float fl = u_cast.y, half_ = 0.5 * (1.0 + fl);
   float lvl = 1.0, start = 1.0, spread = u_cast.z, reach = u_cast.x, base = 0.0;
-  bool form = isForm(here);
+  bool form = isBody(here);
   if (form) {
     if (solid) spread = 0.0;                               // (its own face: one ray, like a slab's)
   } else if (solid) {
@@ -426,21 +563,35 @@ float castTerm(ivec2 ip, ivec2 size, bool solid, float here) {
     float t = start + float(i * ${DIL});
     vec2 c = p0 + u_toLight * t;
     if (own) {
-      if (isForm(occAt(ivec2(floor(c)), hi).y)) continue;  // its own body: not its shadow
+      if (isBody(occAt(ivec2(floor(c)), hi).y)) continue;  // its own body (a mark painted on it too): not its shadow
       own = false; base = t - 1.0;                         // left it here: the cast distance counts from this point
       // … at the exact px, not the sample: a form caster's reach is a hard length, and measured from a sample it
       // would end one stride sooner or later from column to column (a comb along the shadow's far end)
       for (int k = 1; k < ${DIL}; k++) {
         float tk = t - float(k);
-        if (tk < start || isForm(occAt(ivec2(floor(p0 + u_toLight * tk)), hi).y)) break;
+        if (tk < start || isBody(occAt(ivec2(floor(p0 + u_toLight * tk)), hi).y)) break;
         base = tk - 1.0;
       }
     }
     if (t - base > reach) break;
-    vec2 lat = perp * (spread * (t - base + float(${DIL / 2})));
-    // (a form caster shades no farther than u_form.x px: past that the ray goes on to the next caster)
-    if (ta > 9.0e3) { ivec2 q = ivec2(floor(c + lat)); float o = casterAt(q, hi, t - base); if (o > 0.5 && !(isForm(o) && t - base + aheadTo(q, hi) > u_form.x)) ta = t; }
-${rays > 1 ? /* glsl */`    if (tb > 9.0e3) { ivec2 q = ivec2(floor(c - lat)); float o = casterAt(q, hi, t - base); if (o > 0.5 && !(isForm(o) && t - base + aheadTo(q, hi) > u_form.x)) tb = t; }
+    // the fan's half width at this distance (the caster a sample sees lies up to a stride on: half a stride is
+    // added). While it is under half a px at the sample itself the two rays are ONE: a penumbra narrower than a px
+    // cannot be drawn, and two rays a fraction of a px apart land in different px on every second column, which
+    // rings a short shadow with a flat half-tone px. So a shadow is crisp near its caster and soft from where the
+    // band is a whole px wide (0.5 / spread px from the receiver: 8 px at the default spread)
+    bool fan = spread * (t - base) >= 0.5;
+    vec2 lat = fan ? perp * (spread * (t - base + float(${DIL / 2}))) : vec2(0.0);
+    // (a form caster shades no farther than u_form.x px and than its own body allows, a mover no farther than
+    // u_actor px: all counted from the RECEIVER, t, not from where the ray left the receiver's own body, or one thin
+    // caster above a tall form caster would shade the whole column of it; past that the ray goes on to the next caster)
+    if (ta > 9.0e3) { ivec2 q = ivec2(floor(c + lat)); float o = casterAt(q, hi, t); if (o > 0.5 && (!isForm(o) || formHit(q, hi, t))) ta = t; }
+${rays > 1 ? /* glsl */`    if (!fan) tb = ta;
+    else {
+      if (tb > 9.0e3) { ivec2 q = ivec2(floor(c - lat)); float o = casterAt(q, hi, t); if (o > 0.5 && (!isForm(o) || formHit(q, hi, t))) tb = t; }
+      // a form caster thinner than the fan stands BETWEEN the two rays (a pole, a rail): a ray down the middle finds
+      // it, within the reach of a form caster only. One ray of three: its shadow goes on as a half tone, in one piece
+      if (min(ta, tb) > 9.0e3 && t <= u_form.x + float(${DIL})) { ivec2 q = ivec2(floor(c)); float o = casterAt(q, hi, t); if (isForm(o) && formHit(q, hi, t)) ta = t; }
+    }
     if (max(ta, tb) < 9.0e3) break;` : /* glsl */`    tb = ta;
     if (ta < 9.0e3) break;`}
   }
@@ -503,6 +654,8 @@ export function createSunPass(gl, caps, size) {
   // k = 1 at 640 × 360 would both be lost)
   const UK = unitOf(/** @type {any} */ (size).viewWidth || size.width - 2, /** @type {any} */ (size).viewHeight || size.height - 2);
   const D = size.depth || DEPTH, SOLID_Z = solidZ(D), OBJ = objZByte(D), DIL = castStride(UK);
+  // slots of the caster mask (marks painted on a form caster): their reach and the play band in z bytes
+  const SLOT_R = slotReach(UK), SLOT_Z0 = Math.ceil((D.playMin - 0.004) * 255), SLOT_Z1 = Math.floor((D.playMax + 0.02) * 255);
   // receivers behind the play plane take NO depth shadow: the fade is capped below the first background band
   const FADE_CAP0 = D.bgStart - 0.02, FADE_CAP1 = D.bgStart + 0.01;
   const DEFAULT_FADE = [D.Z.WALL + 0.015, D.bgStart];
@@ -547,7 +700,7 @@ export function createSunPass(gl, caps, size) {
     u_shadow: new Float32Array(4), u_range: new Float32Array(4), u_strength: 1, u_clampZ: D.Z.HERO,
     u_cookie: new Float32Array(4), u_drift: new Float32Array(4),
     u_cast: new Float32Array(4), u_soak: new Float32Array(2), u_castFar: new Float32Array(3), u_castTop: 192,
-    u_form: new Float32Array(2), u_actor: 1e4, u_cloud: new Float32Array(4),
+    u_form: new Float32Array(2), u_formRun: CASTER_THROW, u_actor: 1e4, u_cloud: new Float32Array(4),
     u_clsScroll: new Int32Array(MAX_CLS * 2), u_clsPar: new Float32Array(MAX_CLS * 2).fill(1),
     u_clsZ: new Float32Array(MAX_CLS).fill(-10), u_clsWorld: 0, u_clsSky: -1, u_clsCount: 1,
   };
@@ -606,6 +759,8 @@ export function createSunPass(gl, caps, size) {
       U.u_castTop = Math.max(0, Math.min(U.u_cast[0], num(cast.topDist, U.u_cast[0])));
       // form casters (occ OCC_CAST; cast.self false = every solid): how far they throw their shadow
       U.u_form[0] = Math.max(0, Math.min(U.u_cast[0], num(cast.casterDist, 48 * UK))); U.u_form[1] = cast.self === false ? 1 : 0;
+      // (a casterDist set without a casterThrow is the length every form caster throws: the plain sweep)
+      U.u_formRun = Math.max(0, num(cast.casterThrow, typeof cast.casterDist === 'number' ? 0 : CASTER_THROW));
       // movers (cast.actorDist): unset = no cap of their own
       U.u_actor = Math.max(0, num(cast.actorDist, 1e4));
       // cookie
@@ -686,8 +841,9 @@ export function createSunPass(gl, caps, size) {
     /**
      * World-space casters of the scene: the play layer as an RG8 mask, one texel per world px, row 0 = top
      * (r = z byte, g = occluder opacity), whose texel (0,0) is world px (x, y). Call again after the layer was edited;
-     * `null` = no map (everything is marched over the frame's G-buffer). The data is copied to the GPU; the caller
-     * may reuse the array.
+     * `null` = no map (everything is marched over the frame's G-buffer). The opacity bytes of the non-solid px of
+     * `data` are rewritten in place first (markSlots: the slot mark, or 0); then the data is copied to the GPU and
+     * the caller may reuse the array.
      * @param {Uint8Array|null} data w·h·2 bytes @param {number} [w] @param {number} [h] @param {number} [x] @param {number} [y]
      * @returns {boolean} true when the mask is in use
      */
@@ -698,6 +854,7 @@ export function createSunPass(gl, caps, size) {
         mapTex = null; mapOcc = null; mapW = mapH = 0;
         return false;
       }
+      markSlots(data, w, h, 0, 0, w, h, SLOT_R, SLOT_Z0, SLOT_Z1);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       if (!mapTex || !mapOcc || w !== mapW || h !== mapH) {
         if (mapTex) gl.deleteTexture(mapTex);
@@ -717,15 +874,17 @@ export function createSunPass(gl, caps, size) {
     },
     /**
      * Re-upload one rectangle of the caster map after `data` (the same w·h·2 array given to setCasterMap) was changed
-     * in place, and re-dilate only around it.
+     * in place, and re-dilate only around it. The slots are marked again as far as the change can reach (the
+     * rectangle grown by slotReach), and that larger rectangle is what is uploaded.
      * @param {Uint8Array} data @param {number} w row length of `data` in texels (the map's width)
      * @param {number} x @param {number} y @param {number} rw @param {number} rh the rectangle, map texels
      * @returns {boolean} false when there is no caster map of that width (call setCasterMap instead)
      */
     updateCasterMap(data, w, x, y, rw, rh) {
       if (!mapTex || !mapOcc || w !== mapW || !data || data.length < mapW * mapH * 2) return false;
-      const x0 = Math.max(0, x | 0), y0 = Math.max(0, y | 0), x1 = Math.min(mapW, (x | 0) + (rw | 0)), y1 = Math.min(mapH, (y | 0) + (rh | 0));
-      if (x1 <= x0 || y1 <= y0) return true;
+      if (Math.min(mapW, (x | 0) + (rw | 0)) <= Math.max(0, x | 0) || Math.min(mapH, (y | 0) + (rh | 0)) <= Math.max(0, y | 0)) return true;
+      const x0 = Math.max(0, (x | 0) - SLOT_R), y0 = Math.max(0, (y | 0) - SLOT_R), x1 = Math.min(mapW, (x | 0) + (rw | 0) + SLOT_R), y1 = Math.min(mapH, (y | 0) + (rh | 0) + SLOT_R);
+      markSlots(data, mapW, mapH, x0, y0, x1, y1, SLOT_R, SLOT_Z0, SLOT_Z1);
       gl.bindTexture(gl.TEXTURE_2D, mapTex);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, mapW); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y0);

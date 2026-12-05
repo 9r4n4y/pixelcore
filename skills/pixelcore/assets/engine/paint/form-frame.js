@@ -296,6 +296,31 @@ export function formRound(o) {
 // the band limits of surface.js (share of the way from the most lit point to the far edge)
 const C3 = Object.freeze([0.3, 0.72]), C4 = Object.freeze([0.2, 0.47, 0.76]), C5 = Object.freeze([0.14, 0.34, 0.57, 0.8]), C6 = Object.freeze([0.11, 0.27, 0.45, 0.64, 0.83]);
 
+/** bumps already named by reliefNotice (each set once a page; at most 8 kept) @type {string[]} */
+const RELIEF_SAID = [];
+/**
+ * The one console line for bumps that were given and leave the face flat: of the px more than `round` px from the
+ * outline (at least 256 of them) under a tenth carry a turned normal. Build time only.
+ * @param {ReadonlyArray<readonly [number, number]>} bumps @param {ReadonlyArray<number> | undefined} tilt
+ * @param {ArrayLike<number>} solid @param {ArrayLike<number>} dist @param {Int8Array} N @param {number} n @param {number} round
+ */
+function reliefNotice(bumps, tilt, solid, dist, N, n, round) {
+  let face = 0, turned = 0;
+  for (let i = 0; i < n; i++) {
+    if (!solid[i] || dist[i] < round) continue;
+    face++;
+    if (N[i * 2] !== 0 || N[i * 2 + 1] !== 0) turned++;
+  }
+  if (face < 256 || turned * 10 >= face) return;
+  const key = JSON.stringify(bumps);
+  if (RELIEF_SAID.indexOf(key) >= 0 || RELIEF_SAID.length >= 8) return;
+  RELIEF_SAID.push(key);
+  const cut = 0.5 * (tilt && tilt.length ? tilt[0] : 0.4), hf = bumps.reduce((m, b) => Math.max(m, b[0] * b[1]), 0);
+  if (typeof console !== 'undefined') console.warn(`[formRelief] bumps ${key} turn ${Math.round((100 * turned) / face)} % of the face (${face} px more than round ${round} px from the outline): ` +
+    `they are under the facet cut-off (a px turns where the height changes by ${Math.round(cut * 100) / 100} px per px; the steepest of these has height × frequency ${Math.round(hf * 1000) / 1000}), so the face stays flat and takes one tone. ` +
+    'Raise a bump\'s height × frequency to about 0.2 (at 640 × 360 [[0.05, 4], [0.14, 1.4]] turns over half the face), add `ledges`, or lower tilt[0].');
+}
+
 /**
  * An ORGANIC MASS from its own outline: the relief of surface.js reliefNormals (a dome from the distance to the edge
  * plus swells and knobs, cut into flat facets) as a form, for a shape or a Surface. u, v are the px.
@@ -304,6 +329,12 @@ const C3 = Object.freeze([0.3, 0.72]), C4 = Object.freeze([0.2, 0.47, 0.76]), C5
  *   ledges?: any, seed?: number, depth?: number, unit?: any }} o
  *   shape (or surface + its x, y in the buffer) · round px over which the outline rounds off (10 at 640 × 360, scaled) ·
  *   bulge px · bumps [[frequency per px, height px], …] (scaled) · depth: bytes the middle sits nearer (3)
+ * THE FACET CUT-OFF: a px turns only where the height changes by about 0.2 px per px or more (half of tilt[0]); under
+ * that it stays flat. The outline always turns (the dome over `round` px); the FACE beyond it turns only under bumps
+ * whose height × frequency reaches about 0.2: [[0.05, 4], [0.14, 1.4]] at 640 × 360 turns over half of it,
+ * [[0.012, 3]] none, and the default bumps ([[0.02, 3.5], [0.065, 1.2]]: slow swells) under a fiftieth. So a mass
+ * with a face deeper than `round` px gets bumps of its own, `ledges`, or a second form over it (formFacet). Bumps
+ * that are GIVEN and leave more than nine tenths of such a face flat are named once on the console.
  * @returns {Form}
  */
 export function formRelief(o) {
@@ -318,6 +349,7 @@ export function formRelief(o) {
   reliefNormals(tmp, surf, { seed: o.seed ?? 0, round, bulge: o.bulge, bumps, facets: o.facets, tilt: o.tilt, grain: o.grain, ledges: o.ledges });
   const N = new Int8Array(W * H * 2), dist = surf.dist;
   for (let i = 0; i < W * H; i++) { N[i * 2] = tmp.aux[i * 4 + 2] - 128; N[i * 2 + 1] = tmp.aux[i * 4 + 3] - 128; }
+  if (o.bumps && !o.ledges) reliefNotice(o.bumps, o.tilt, surf.solid, dist, N, W * H, round);
   return {
     kind: 'relief', free: true,
     at(x, y, F) {

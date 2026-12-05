@@ -71,7 +71,7 @@ import { createCompositePass, COMPOSITE_MODE } from './passes/composite.js';
 import { MAX_AREAS } from './shaders/composite.glsl.js';
 import { FxBatch } from './passes/fx.js';
 import { createGradePass } from './passes/lut.js';
-import { envPeriod, envDrift } from './lightenv.js';
+import { envPeriod, envDrift, ditherNotice, DITHER_MAX } from './lightenv.js';
 import { unitOf } from '../core/scale.js';
 import { UiBatch } from './passes/uipass.js';
 import { createPresentPass } from './passes/present.js';
@@ -83,6 +83,8 @@ import { createBloomPass } from './passes/bloom.js';
 export { LIGHT_ENV_FIELDS } from './lightenv.js';
 
 export const PAD = 1;
+/** "no limit" for the play layers' extent (world px), small enough that a camera can be taken off it in 32 bits */
+const PLAY_FAR = 1 << 29;
 /** default view size (any size works: createRenderer options width / height) */
 export const DEFAULT_WIDTH = 640, DEFAULT_HEIGHT = 360;
 /** default GI guard band in px (RendererOptions.guard / r.setGuardBand): with the sky in the scene's sky map, what
@@ -237,6 +239,7 @@ export function createResolvedEnv() {
     rimCol: f(4),                // rim colour × gain (linear, dimmed by the scene's constant darkness), a = 1 when on
     rimK: f(4),                  // share of the neighbour's emissive light, share of the area glow there, 1 + rim.solid (0 = no line), luminance cap (0 = none)
     rimP: f(4),                  // rim.plane: px wide on an edge facing the light along x / y (signed toward the light), least member thickness px (0 = off), unused
+    playExt: Int32Array.of(-PLAY_FAR, -PLAY_FAR, PLAY_FAR, PLAY_FAR),   // the play layers' extent, world px inclusive (x0, y0, x1, y1): the rim reads nothing beyond it as an edge (setLayers; no play layer = no limit)
     fogL: f(12),                 // fog.layers.bg1 / bg2 / bg3: flat fog colour × (1 − darkFar), a = 1 when set
     fogLK: f(12),                // per band: 0 the one curve / 1 own density / 2 own fog share, the value, unused × 2
     post: f(4),                  // lut.js: bloom quantum (0 = smooth), dither behind the play plane, unused ×2
@@ -740,6 +743,17 @@ export function createRenderer(canvas, opts = {}) {
   // measured for every env and is silent (scripts/round.mjs reads it); with env.ambient.ceiling set (true, or the share
   // to hold the fill under) the renderer also says it in ONE console line per scene. A scene with no key at all (no
   // sun, no light) is not judged. Allocates only when it writes.
+  // DITHER PAST WHAT A PALETTE CARRIES (lightenv.js ditherNotice): said once per renderer, in one console line. The
+  // per-frame part reads two numbers; the text is built only when it is said.
+  let ditherSaid = false;
+  function checkDither() {
+    if (ditherSaid || !env.palette) return;
+    const lt = env.lights, g = env.grade;
+    if (!((lt && lt.dither > DITHER_MAX.lights) || (g && g.dither > DITHER_MAX.grade))) return;
+    ditherSaid = true;
+    const text = ditherNotice(env);
+    if (text) console.warn(`[renderer] ${text}`);
+  }
   let ambWarned = false;
   function checkAmbientCeiling() {
     const ask = env.ambient ? env.ambient.ceiling : undefined, share = typeof ask === 'number' && ask > 0 ? ask : AMBIENT_CEILING;
@@ -1646,6 +1660,22 @@ export function createRenderer(canvas, opts = {}) {
      */
     setEnvironment(e) { env = e || EMPTY; },
 
+    /** The LightEnv in use: the object setEnvironment() was given (read it, do not keep it). */
+    get environment() { return env; },
+
+    /**
+     * The lights queued since the last begin(), as plain rows in world px: [{ name, x, y, radius, kind, intensity,
+     * color }] (color: linear rgb). For tools and checks (the page contract's lights()): it allocates, so never per frame.
+     */
+    frameLights() {
+      const kinds = ['pool', 'point', 'spark', 'glow'], out = [];
+      for (let i = 0; i < lightCount; i++) {
+        const l = lightWorld[i];
+        out.push({ name: l.name, x: l.x, y: l.y, radius: l.radius, kind: kinds[l.kind] || 'pool', intensity: l.intensity, color: [l.color[0], l.color[1], l.color[2]] });
+      }
+      return out;
+    },
+
     /**
      * Upload the baked layers of the current scene (replaces the previous set).
      * Layer pixel (i, j) is drawn at view px (layer.x + i - floor(cam.x·parallax[0]), …).
@@ -1660,6 +1690,17 @@ export function createRenderer(canvas, opts = {}) {
       layerSrc = layers || [];
       layerOpts = o;
       solidLayers.length = 0; warnedSolid.clear(); solidSig = 0; ambWarned = false;
+      // the extent of the play layers (parallax 1, 1), world px: the rim takes nothing beyond it for an edge
+      const pe = E.playExt;
+      pe[0] = pe[1] = PLAY_FAR; pe[2] = pe[3] = -PLAY_FAR;
+      for (const l of layerSrc) {
+        const p = l && l.parallax, lw = l ? l.width | 0 : 0, lh = l ? l.height | 0 : 0;
+        if (!l || (p && (p[0] !== 1 || p[1] !== 1)) || lw <= 0 || lh <= 0) continue;
+        const lx = l.x | 0, ly = l.y | 0;
+        if (lx < pe[0]) pe[0] = lx; if (ly < pe[1]) pe[1] = ly;
+        if (lx + lw - 1 > pe[2]) pe[2] = lx + lw - 1; if (ly + lh - 1 > pe[3]) pe[3] = ly + lh - 1;
+      }
+      if (pe[2] < pe[0]) { pe[0] = pe[1] = -PLAY_FAR; pe[2] = pe[3] = PLAY_FAR; }   // no play layer: no limit
       for (const l of layerSrc) {
         if (!l || !l.aux || !l.albedo || !l.parallax || l.parallax[0] !== 1 || l.parallax[1] !== 1) continue;
         if (o && o.keep && o.keep.indexOf(l.name) < 0) continue;   // its arrays may be released by the owner
@@ -1888,6 +1929,7 @@ export function createRenderer(canvas, opts = {}) {
       }
       checkLightsInSolid();
       checkAmbientCeiling();
+      checkDither();
       noteKey();
       if (lightList.length > lightCount) lightList.length = lightCount;
       while (lightList.length < lightCount) lightList.push(lightBuf[lightList.length]);

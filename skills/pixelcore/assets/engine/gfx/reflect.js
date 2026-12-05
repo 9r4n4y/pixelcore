@@ -8,7 +8,10 @@
 //
 // The line is a ROW (`axis: 'y'`: a floor, a liquid, wet ground, a polished ceiling) or a COLUMN (`axis: 'x'`: a pane,
 // a polished wall, a mirror). The region lies on one side of it and shows the other side, flipped. Shared knobs:
-//   stretch   source px per reflected px across the line (< 1 squashes, > 1 shortens)
+//   stretch   source px per reflected px across the line (1). > 1 COMPRESSES the image toward the line: more of the
+//             scene in fewer rows, as on a surface seen at a shallow angle; < 1 draws it taller (each source row
+//             repeated). A surface h px deep shows only the h × stretch px beyond its line: a thin strip seen in
+//             section (a trough, a puddle, a canal a few px deep) sets stretch = px of scene to show / px of strip
 //   row       px per broken row (column), jitter px of sideways slip per row, gap share of rows dropped at the far
 //             edge: ROUGHNESS as breaks      · smear px a row is held over at the far edge: roughness as a smear
 //   fade      share of the reflection lost at the far edge (an ordered dither when baked: tones stay ramp tones)
@@ -23,7 +26,11 @@
 // A baked reflection that must move in time is a row warp over the baked band (live/painted.js createWarp), not a
 // re-bake. THE LINE MOVES TOO: a field answers twice — rows() shifts the copy ALONG the line (the breaks slide), cols()
 // LIFTS the line itself per column (per row on a column mirror: rows() at the line), so the image rides the surface's
-// own swell in whole-px runs; `lift` scales it (0 / false = a still line). Lights: kit.light(x, y, color, radius) per
+// own swell in whole-px runs; `lift` scales it (0 / false = a still line). The lift does not grow with `stretch`: where
+// the line dips n px the EDGE of the image dips n px (those px show the surface itself), and the image under it slides
+// by no more than 2 n source rows at any stretch (exactly 2 n at stretch 1, where the copy mirrors about the lifted
+// line; none under a 1 px lift from stretch 1.5 up), so a compressed mirror of a banded source (a sky, strata, a
+// tide line) keeps its bands in line from run to run. Lights: kit.light(x, y, color, radius) per
 // frame for each light on the far side of the line draws its streak from the line into the surface — down a floor, up a
 // ceiling, sideways across a pane or a wall — in the LIGHT'S OWN colour (additive, flat rows) — give the surface material a low
 // `receive` and the lamp no longer multiplies into the albedo: the surface stays in its own ramp and the light reads
@@ -156,9 +163,14 @@ const MAX_LIGHTS = 16, MAX_RUNS = 64, MAX_LIFTS = 24, MAX_RECORDS = 192;
  *   on: depth band [z0, z1] the reflection may land on · onMat: only on reflective materials · src: depth band of
  *   what is mirrored (the play band; null = anything) · tint 0xRRGGBB multiplier · alpha · hz: steps a second the
  *   breaks re-roll and the field is read (6) · streaks: draw the lights given to light() (true) · z: hidden behind
- *   anything nearer · lift: how far the field moves the LINE (1; a gain on field.cols for a row mirror, on field.rows at
- *   the line for a column mirror; 0 / false = the line stands still, only the copy shifts) · streak.glint: a column
- *   mirror also shows the light's mirror image as a flat glint (true)
+ *   anything nearer · stretch: source px per reflected px across the line (1): > 1 compresses the image (a region h px
+ *   deep shows the h × stretch px beyond the line: what a thin strip seen in section needs), < 1 draws it taller ·
+ *   gap 0..1 share of rows dropped at the far edge (0.35) · jitter px a row slips along the line (1) · row px per
+ *   broken row (1) · fade 0..1 share lost at the far edge (0) · smear px a row is held over at the far edge (0) ·
+ *   lift: how far the field moves the LINE (1; a gain on field.cols for a row mirror, on field.rows at
+ *   the line for a column mirror; 0 / false = the line stands still, only the copy shifts). The image's edge follows
+ *   the lifted line px for px at any stretch; the image under it slides by at most twice the lift in source rows (see
+ *   the header) · streak.glint: a column mirror also shows the light's mirror image as a flat glint (true)
  */
 export function createReflection(o) {
   // (the frame's scale is read when a streak is first drawn, not here: a kit built at a module's top level, before the
@@ -221,6 +233,8 @@ export function createReflection(o) {
       }
     }
   };
+  // which side of the line the region lies on, as the fx pass decides it for the unlifted record
+  const pastSide = (ax ? o.x + o.w : o.y + o.h) > o.line;
   /** one mirror record per (run of rows, run of lifts): a, len = the run across the line; dx its shift */
   const emit = (/** @type {any} */ fx, /** @type {number} */ ox, /** @type {number} */ oy, /** @type {number} */ line, /** @type {number} */ a, /** @type {number} */ len) => {
     if (nLifts === 0) {
@@ -228,10 +242,19 @@ export function createReflection(o) {
       else fx.mirror(o.x + ox, o.y + oy + a, o.w, len, line, tint, alpha, phase);
       return;
     }
+    const c0 = (ax ? o.x + ox : o.y + oy) + a, st = MS.stretch;
     for (let q = 0; q < nLifts; q++) {
-      const b = lruns[q * 3], bl = lruns[q * 3 + 1], ln = line + lruns[q * 3 + 2];
-      if (ax) fx.mirror(o.x + ox + a, o.y + oy + b, len, bl, ln, tint, alpha, phase);
-      else fx.mirror(o.x + ox + b, o.y + oy + a, bl, len, ln, tint, alpha, phase);
+      const b = lruns[q * 3], bl = lruns[q * 3 + 1], lr = lruns[q * 3 + 2];
+      // THE LIFT DOES NOT GROW WITH THE STRETCH. A record that mirrors about a line moved by c px slides its image by
+      // c × (1 + stretch) source rows, so the line the COPY mirrors about moves only by the whole px that keep that
+      // slide within 2 × |lift| rows (all of the lift at stretch ≤ 1, none of a 1 px lift from stretch 1.5 up), while
+      // the image's EDGE follows the lifted line itself: the rows between the two lines are cut from the record
+      const m = lr < 0 ? -lr : lr, cm = Math.min(m, Math.floor((2 * m) / (1 + st) + 1e-9)), ln = line + (lr < 0 ? -cm : cm), edge = line + lr;
+      let s0 = c0, s1 = c0 + len;
+      if (pastSide) { const lo = edge > ln ? edge : ln; if (s0 < lo) s0 = lo; } else { const hi = edge < ln ? edge : ln; if (s1 > hi) s1 = hi; }
+      if (s1 <= s0) continue;
+      if (ax) fx.mirror(s0, o.y + oy + b, s1 - s0, bl, ln, tint, alpha, phase);
+      else fx.mirror(o.x + ox + b, s0, bl, s1 - s0, ln, tint, alpha, phase);
     }
   };
 

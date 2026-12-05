@@ -187,7 +187,9 @@ export class FxBatch {
    * @param {{ row?: number, jitter?: number, gap?: number, stretch?: number, src?: ArrayLike<number> | null, seed?: number,
    *           axis?: 'x' | 'y', dx?: number, fade?: number, smear?: number, depth?: number }} s
    *   row px per row (1) · jitter px (1) · gap 0..1 share of rows dropped at the bottom (0.35) · stretch source rows per
-   *   reflected row (1; > 1 shortens the reflection) · src [z0, z1] depth band of the px it copies (null: any) · seed ·
+   *   reflected row (1; > 1 COMPRESSES the image toward the line: more of the scene in fewer rows. Each record mirrors
+   *   about its own `line`, so a line moved by 1 px slides the image by 1 + stretch rows: createReflection lifts a
+   *   line with that taken out; a caller that moves the line itself keeps stretch at 1 or the line still) · src [z0, z1] depth band of the px it copies (null: any) · seed ·
    *   axis 'y' (the line is a row; default) or 'x' (a column) · dx whole px shift along the line (0) · fade 0..1 share
    *   of the alpha lost at the far edge (0) · smear px held along the line at the far edge (0) · depth px across the
    *   line that count as the whole reflection (0 = the rect's own; set it when one surface is drawn as several rects)

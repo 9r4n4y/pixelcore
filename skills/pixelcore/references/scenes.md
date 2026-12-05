@@ -65,16 +65,16 @@ step with each other. Use it whenever a scene has more than the three default ba
 
 ```js
 // stack: planes, haze and the light across them
-const stack = layerStack({ planes: 4, near: 1, haze: { color: 0x9aa4b0, to: 0.7 } });   // bg1 … bg4, the play plane, fore
-const P4 = stack.planes[3], far = stack.tone('bg4', ROCK[4]);   // P4.z, P4.parallax …; a bake colour pulled toward bg4's haze
+const stack = layerStack({ planes: 4, near: 1, haze: { color: 0x9aa4b0, to: 0.7 } });  // bg1 … bg4, the play plane, fore
+const P4 = stack.planes[3], far = stack.tone('bg4', ROCK[4]);  // P4.z, P4.parallax …; a bake colour pulled toward bg4's haze
 const baked = bakeScene({ seed: 3, view: [640, 360], layers: stack.layers, stages: [
-  { name: 'far', paint(ctx) { const L = ctx.layers.bg4; L.rect(0, 210, L.w, 150, far); } }] });   // the plane's plate
-const env = stack.apply({                                  // adds fog { density, start, near, far, layers: { bg1, bg2 } }
+  { name: 'far', paint(ctx) { const L = ctx.layers.bg4; L.rect(0, 210, L.w, 150, far); } }] });  // the plane's plate
+const env = stack.apply({  // adds fog { density, start, near, far, layers: { bg1, bg2 } }
   sun: { dir: [0.4, 0.9], color: [1, 0.86, 0.7], intensity: 1.2 },
   shafts: { mode: 'parallel', dir: [0.2, 1], color: [1, 0.9, 0.7], intensity: 0.3, ...stack.between('bg2', 'bg3') },
-  rim: { plane: true, gain: 0.9 },                         // the key on big play-plane masses where they face it
+  rim: { plane: true, gain: 0.9 },  // the key on big play-plane masses where they face it
   areas: [{ x: 320, y: 250, w: 140, h: 90, shape: 'pool', color: WARM, gain: 0.6, falloff: 0.7, onMaterial: 0.6 }],
-  dof: { strength: 0.5 },                                  // play band and foreground only
+  dof: { strength: 0.5 },  // play band and foreground only
 });
 const sea = createPerspPlane({ horizonY: 210, baseY: 330, pFar: P4.parallax, pNear: 0.9, z: P4.z - 0.035,
   on: [P4.z - 0.03, P4.z + 0.03], marks: { kind: 'crest', count: 180, colors: [ROCK[6], ROCK[5]] }, view: [640, 360] });
@@ -200,13 +200,13 @@ primitives that is one surface per face (`formPlane` with the face's pitch and y
 
 ```js
 // build: a shed with a hip roof, a lattice mast and a deck on one background plane; L = ctx.layers.bg2 in a bake stage
-L.brush({ z: stack.planes[1].z, occ: 0 });               // the brush's z / occ are used; ramps are YOURS, dark → light
+L.brush({ z: stack.planes[1].z, occ: 0 });  // the brush's z / occ are used; ramps are YOURS, dark → light
 buildWall(L, 200, 120, 46, 30, { ramp: WOOD, courses: 'plank', side: 9, sideOn: 'right', openings: [{ x: 8, y: 9, w: 6, h: 8 }] });
-buildRoof(L, { x: 196, y: 104, w: 63, h: 17, kind: 'hip', ramp: SLATE, rows: 'shingle' });   // slope | pitched | hip
-buildTruss(L, 300, 150, 300, 60, 12, { ramp: IRON, bay: 12, pattern: 'x' });                 // chords, posts, diagonals
-buildDeck(L, 180, 150, 140, 8, { ramp: WOOD });                                              // lit boards over a fascia
-bakeRim(L, { dir: SUN_DIR, color: 0xffd9a0, width: 1, flank: 8, steps: 2 });                 // the key's edge, baked
-const form = bakeLightStats(L);                           // { relief, dark, p5, p95 … }: relief = share of non-flat normals
+buildRoof(L, { x: 196, y: 104, w: 63, h: 17, kind: 'hip', ramp: SLATE, rows: 'shingle' });  // slope | pitched | hip
+buildTruss(L, 300, 150, 300, 60, 12, { ramp: IRON, bay: 12, pattern: 'x' });  // chords, posts, diagonals
+buildDeck(L, 180, 150, 140, 8, { ramp: WOOD });  // lit boards over a fascia
+bakeRim(L, { dir: SUN_DIR, color: 0xffd9a0, width: 1, flank: 8, steps: 2 });  // the key's edge, baked
+const form = bakeLightStats(L);  // { relief, dark, p5, p95 … }: relief = share of non-flat normals
 ```
 
 **Presets for soft and cut masses.** The block below runs five presets on background planes: a floor of
@@ -218,25 +218,25 @@ when a preset reads wrong for your subject. The rules behind them are in `style.
 ```js
 // natural: a floor of heaps and one heaped mass, a face recut into facets, a far wall with its darks, a round form in bands.
 // S, R, T = background layers of a bake stage (ctx.layers.bgN); ramps are YOURS, dark → light; KEY = toward the sun
-const KEY = [0.6, -0.8];                                    // picture direction TOWARD the key (up-right here)
+const KEY = [0.6, -0.8];  // picture direction TOWARD the key (up-right here)
 S.brush({ z: stack.planes[2].z, occ: 0 });
-const FLOOR = [MIST[2], MIST[5], MIST[7], MIST[8]];         // [valley, body, rim, sparkle]: the valley tone ONLY in the valleys
-const sea = heapFloor(S, 0, 210, S.w, 130, FLOOR, { lightX: 1, far: [MIST[3], MIST[4], MIST[6]], seed: 3 });   // heaps
+const FLOOR = [MIST[2], MIST[5], MIST[7], MIST[8]];  // [valley, body, rim, sparkle]: the valley tone ONLY in the valleys
+const sea = heapFloor(S, 0, 210, S.w, 130, FLOOR, { lightX: 1, far: [MIST[3], MIST[4], MIST[6]], seed: 3 });  // heaps
 const crests = createPerspPlane({ ...crestRows(sea, { tone: 'spark', thick: true }), pFar: stack.planes[2].parallax,
-  pNear: 0.9, z: stack.planes[2].z, rigid: true, view: [640, 360] });           // marks a step lighter than their crest
-heapMass(S, { x: 330, y: 205, w: 190, h: 90, tones: [MIST[4], MIST[7], MIST[8]], light: KEY, seed: 5 });   // one soft mass
-const spread = lobeSpread(sea.lobes, { group: sea.rows - 1 });   // the nearest row: alike 0 and ratio ≥ 2, or reseed
+  pNear: 0.9, z: stack.planes[2].z, rigid: true, view: [640, 360] });  // marks a step lighter than their crest
+heapMass(S, { x: 330, y: 205, w: 190, h: 90, tones: [MIST[4], MIST[7], MIST[8]], light: KEY, seed: 5 });  // one soft mass
+const spread = lobeSpread(sea.lobes, { group: sea.rows - 1 });  // the nearest row: alike 0 and ratio ≥ 2, or reseed
 
 R.brush({ z: stack.planes[1].z, occ: 0 });
-R.poly([[40, 300], [86, 96], [120, 140], [168, 70], [236, 300]], ROCK[4]);      // the silhouette, any way you like
+R.poly([[40, 300], [86, 96], [120, 140], [168, 70], [236, 300]], ROCK[4]);  // the silhouette, any way you like
 const rock = cliffFace(R, 40, 70, 200, 230, { ramp: ROCK, body: 4, lightX: 1, flank: 9, flankRamp: GOLD, seed: 5 });
 
 T.brush({ z: stack.planes[0].z, occ: 0 });
 buildWall(T, 300, 150, 64, 36, { ramp: WOOD, courses: 'board', side: 9, shadow: 1, eave: 3, deep: true,
-  openings: wallOpenings(64, 36, { doors: 1, lit: 0.3, color: 0xffc070, seed: 3 }) });   // a door void, 4 windows, 2 lit
+  openings: wallOpenings(64, 36, { doors: 1, lit: 0.3, color: 0xffc070, seed: 3 }) });  // a door void, 4 windows, 2 lit
 buildRoof(T, { x: 296, y: 131, w: 82, h: 20, kind: 'pitched', ramp: SLATE, deep: true });
 buildCanvas(T, 420, 40, 150, 84, { ramp: CLOTH, shape: 'envelope', seam: 2, seamStep: -2, patches: 3, ragged: 0.6, crown: 2, seed: 4 });
-T.ellipse(235, 85, 35, 25, SLATE[5]);                       // a tank end: albedo first, then its form
+T.ellipse(235, 85, 35, 25, SLATE[5]);  // a tank end: albedo first, then its form
 shapeNormals(T, 200, 60, 70, 50, 'sphere', { light: KEY }); // over 40 px: 5 bands that follow the form, by itself
 ```
 
@@ -329,23 +329,23 @@ to `RAMPS`, simulations to `RESET` / `TICK`, or edit `ENV`. Snippets use bare na
 // main.js: the BENCH. Fixed camera, scene = view, so every layer px is a screen px.
 import * as px from './engine/pixelcore.js';
 const { createApp, bakeScene, parseGrid, gridBuilder, TILE, Z, PARALLAX, STEP, rampFrom, buildPalette,
-  registerPalette, skyGradient, loopT } = px;                       // add the names your blocks use
+  registerPalette, skyGradient, loopT } = px;  // add the names your blocks use
 
-const W = 640, H = 360, T = 6;                                      // view px, loop length s
+const W = 640, H = 360, T = 6;  // view px, loop length s
 // Ramps dark → light, UNLIT mid-tone albedo. Placeholders: build yours from the user's references.
 const STONE = rampFrom([0x15141b, 0x4a4652, 0x8a8278, 0xd4c8b0], 10);
 const EARTH = rampFrom([0x1a1210, 0x5a3e2a, 0x9c7650, 0xdcc096], 8);
 const LEAF = rampFrom([0x0f170f, 0x2e4a2c, 0x6a884c, 0xc4d48c], 8);
 const SKY = rampFrom([0x4e5c78, 0x8ea2bc, 0xdfe4dc], 6);
 const GLOW = rampFrom([0x8a4a1a, 0xf0a040, 0xfff0c0], 4);
-const RAMPS = [STONE, EARTH, LEAF, SKY, GLOW];                      // every tone you paint with must be in here
+const RAMPS = [STONE, EARTH, LEAF, SKY, GLOW];  // every tone you paint with must be in here
 
 // Layout in 8 px tiles: '#' solid (mat 1), '=' solid (mat 2), 'b' back wall (no collision, mat 3).
 const g = gridBuilder(W / 8, H / 8);
 g.rect('#', 0, 38, 79, 44).rect('#', 34, 20, 46, 22).rect('=', 50, 29, 63, 37).rect('b', 6, 14, 30, 37);
 const GRID = parseGrid(g.rows(), { '=': [TILE.SOLID, 2], b: [TILE.EMPTY, 3] });
 
-const LAYERS = [                                                    // back → front
+const LAYERS = [  // back → front
   { name: 'sky', z: Z.SKY, parallax: PARALLAX.SKY },
   { name: 'far', z: Z.BG3, parallax: PARALLAX.BG3 },
   { name: 'mid', z: Z.BG2, parallax: PARALLAX.BG2 },
@@ -353,14 +353,14 @@ const LAYERS = [                                                    // back → 
   { name: 'play', z: Z.SURFACE, parallax: 1, finish: true },
   { name: 'front', z: Z.NEAR, parallax: PARALLAX.NEAR },
 ];
-const STAGES = [{ name: 'base', paint(ctx) {                        // a banded sky and a flat floor to start from
+const STAGES = [{ name: 'base', paint(ctx) {  // a banded sky and a flat floor to start from
   skyGradient(ctx.layers.sky, 0, 0, W, H, SKY.slice(1, 5), { seam: 5, warp: 6, seed: ctx.seed });
   const S = ctx.surface, P = ctx.layers.play;
   for (let i = 0; i < S.w * S.h; i++) if (S.solid[i]) P.put(i % S.w, (i / S.w) | 0, STONE[4]);
 } }];
-/** @type {any[]} */ const FRAME = [], TICK = [], RESET = [];      // (r, t) per frame · (dt) per tick · () fresh sims
-/** @type {any} */ let BAKED = null;                                  // the bake result (BAKED.buffers.<layer>)
-/** @type {Record<string, any>} */ const ENV = {                       // LightEnv, linear rgb: references/light.md
+/** @type {any[]} */ const FRAME = [], TICK = [], RESET = [];  // (r, t) per frame · (dt) per tick · () fresh sims
+/** @type {any} */ let BAKED = null;  // the bake result (BAKED.buffers.<layer>)
+/** @type {Record<string, any>} */ const ENV = {  // LightEnv, linear rgb: references/light.md
   palette: 'bench', loop: T, ambient: { near: [0.16, 0.16, 0.19], far: [0.34, 0.36, 0.4] },
   sun: { dir: [0.45, 0.89], color: [1, 0.9, 0.75], intensity: 1.3 }, gi: { sky: [0.1, 0.11, 0.14] },
   fog: { near: [0.3, 0.34, 0.4], far: [0.55, 0.6, 0.66], start: 0.6 }, bloom: { threshold: 0.9, intensity: 1.2, radius: 8 },
@@ -378,7 +378,7 @@ const scene = (/** @type {any} */ app) => ({
     for (const f of RESET) f();
   },
   update(/** @type {number} */ dt) { for (let i = 0; i < TICK.length; i++) TICK[i](dt); },
-  time(/** @type {number} */ t) {                                   // __px.time(t): replay simulations up to t
+  time(/** @type {number} */ t) {  // __px.time(t): replay simulations up to t
     for (const f of RESET) f();
     for (let n = Math.round(t / STEP); n > 0; n--) for (let i = 0; i < TICK.length; i++) TICK[i](STEP);
   },
@@ -409,9 +409,9 @@ A ramp = 4–10 unlit steps of one material, dark → light, hue-shifted (darks 
 near-black. Make big light × material mixes their own ramp, or additive light changes HUE through the palette snap.
 
 ```js
-const STONE_WARM = rampFrom([0x2a2026, 0x7a5e52, 0xc89a72], 6);   // stone seen through warm air (beams, haze)
-const FAR_STONE = planeTones(STONE, Z.BG3, SKY[3], 3);             // 3 tones for a z .92 plane
-RAMPS.push(STONE_WARM, FAR_STONE);                                  // into the palette, or the snap merges them
+const STONE_WARM = rampFrom([0x2a2026, 0x7a5e52, 0xc89a72], 6);  // stone seen through warm air (beams, haze)
+const FAR_STONE = planeTones(STONE, Z.BG3, SKY[3], 3);  // 3 tones for a z .92 plane
+RAMPS.push(STONE_WARM, FAR_STONE);  // into the palette, or the snap merges them
 ```
 
 ### 8.7 Backdrop silhouette planes
@@ -425,12 +425,12 @@ RAMPS.push(FAR_T, MID_T);
 STAGES.push({ name: 'backdrop', paint(ctx) {
   const far = ctx.layers.far, mid = ctx.layers.mid, seed = ctx.seed;
   const A = new Plate(far.w, far.h);
-  ridgeline(A, { base: 0.5, amp: 0.22, tone: 2, lit: 3, dark: 1, seed });       // hills, drifts, roofs
-  A.flush(far, FAR_T);                                                          // tone k → FAR_T[k − 1]; tone 0 stays empty
+  ridgeline(A, { base: 0.5, amp: 0.22, tone: 2, lit: 3, dark: 1, seed });  // hills, drifts, roofs
+  A.flush(far, FAR_T);  // tone k → FAR_T[k − 1]; tone 0 stays empty
   const B = new Plate(mid.w, mid.h);
-  scallopLine(B, { base: 0.6, tone: 3, rMin: 10, rMax: 22, seed: seed + 1 });          // back row: lighter
+  scallopLine(B, { base: 0.6, tone: 3, rMin: 10, rMax: 22, seed: seed + 1 });  // back row: lighter
   scallopLine(B, { base: 0.74, tone: 1, lit: 2, rMin: 7, rMax: 16, seed: seed + 2 });  // front row: darker, lit rim
-  plateTexture(B, 1, 2, seed, { amount: 0.3 });                                       // broad streaks, no noise
+  plateTexture(B, 1, 2, seed, { amount: 0.3 });  // broad streaks, no noise
   B.flush(mid, MID_T);
 } });
 ```
@@ -447,9 +447,9 @@ STAGES.push({ name: 'skyline', paint(ctx) {
   const blocks = skyline(P, { base: 0.87, tone: 1, edge: 2, minH: 50, maxH: 130, gap: 0.4, seed: ctx.seed + 5 });
   P.flush(L, NEAR_T);
   for (const b of blocks) windowGrid(L, b[0], b[1], b[2], b[3], { colors: [GLOW[2], GLOW[1]], lit: 0.25, emis: 140,
-    emisGI: 0, seed: b[0] });                                       // glow, but no light pool on the plane
+    emisGI: 0, seed: b[0] });  // glow, but no light pool on the plane
 } });
-ENV.bloom = { ...ENV.bloom, emissive: 0.25 };                       // many small emitters: else a bloom disc round each
+ENV.bloom = { ...ENV.bloom, emissive: 0.25 };  // many small emitters: else a bloom disc round each
 ```
 
 ### 8.9 Sky (painted) and what is seen through openings
@@ -463,23 +463,23 @@ hard bands: use it only for slivers seen through openings. A `sky.glow` block RE
 with a painted sky give the env no glow block (or `levels: 0`). Put every sky, cloud and star colour in the palette.
 
 ```js
-const SKYT = rampFrom([0x2a3050, 0x6a6a90, 0xc89a8a, 0xf2c89a], 9);       // placeholders: top → horizon
+const SKYT = rampFrom([0x2a3050, 0x6a6a90, 0xc89a8a, 0xf2c89a], 9);  // placeholders: top → horizon
 const CLOUD = rampFrom([0x3a3456, 0x8a7090, 0xe8a890, 0xfff0d8], 5), STAR = [0x5a6480, 0x9aa4c0, 0xe8ecff];
 const CURT = veilTones([SKYT[2]], 0x80e0c0, [0.15, 0.3, 0.5, 0.75], 'add');  // a light sheet: faint → bright
 RAMPS.push(SKYT, CLOUD, STAR, CURT);
-let BRIGHT = [];                                                    // bright stars, for the twinkle
+let BRIGHT = [];  // bright stars, for the twinkle
 STAGES.push({ name: 'sky', paint(ctx) {
   const S = ctx.layers.sky, seed = ctx.seed;
   skyGradient(S, 0, 0, W, H, SKYT, { seam: 5, warp: 7, glow: { x: 470, y: 230, r: 240, ry: 140, steps: 2.5 }, seed });
   BRIGHT = starField(S, 0, 0, W, 150, STAR, { density: 10, seed, mask: (x, y) => !(x > 200 && y < 120) });
-  discBody(S, 110, 60, 12, CLOUD, { light: [1, -0.3], phase: 0.3, seed });           // moon / planet: lit side
-  lightCurtain(S, { x0: 220, x1: 560, y: 110, len: 70, tones: CURT, seed });       // dir −1: streaks rise
-  const P = new Plate(S.w, S.h);                                    // clouds last: they cover what is behind
+  discBody(S, 110, 60, 12, CLOUD, { light: [1, -0.3], phase: 0.3, seed });  // moon / planet: lit side
+  lightCurtain(S, { x0: 220, x1: 560, y: 110, len: 70, tones: CURT, seed });  // dir −1: streaks rise
+  const P = new Plate(S.w, S.h);  // clouds last: they cover what is behind
   cloudField(P, { top: 120, bottom: 200, cover: 0.4, cell: [120, 18], tones: { shade: 1, body: 2, lit: 3, rim: 4 },
-    light: [1, 0.8], seed: seed + 3 });                             // light: direction TOWARD the light
+    light: [1, 0.8], seed: seed + 3 });  // light: direction TOWARD the light
   P.flush(S, CLOUD.slice(0, 4));
 } });
-FRAME.push((r, t) => {                                              // twinkle: a few bright stars blink, whole cycles
+FRAME.push((r, t) => {  // twinkle: a few bright stars blink, whole cycles
   r.fx.style({ blend: 'add', lit: false, gain: 1, z: Z.SKY });
   for (let k = 0; k < BRIGHT.length; k += 2)
     if (pulse(t, T, 1 + (k % 3), hash2(k, 5, 1), 0.15)) r.fx.rect(BRIGHT[k], BRIGHT[k + 1], 1, 1, STAR[2], 0.6);
@@ -493,6 +493,9 @@ FRAME.push((r, t) => {                                              // twinkle: 
   horizon (`fade`). The bright ones get `emis` 90 (option `emis`) and bloom a little: if they swell into round blobs,
   lower `emis` (≤ ~60, `light.md` §15) or `env.bloom.emissive` (§8.8).
 - **A sheet of light** that must move: `fx.plume` across the sky with a tall, narrow noise cell (§8.18).
+- **Smoke, steam and drifting cloud** are connected masses that taper, never separate discs or slabs: `createPuffs`
+  and `createJet` (presets `'smoke'`, `'steam'`: stepped puffs lit by the scene, one column that thins toward its
+  tip), `createCloudDrift` (a `'wisp'` is a lens of one-row rects with tails), `life.md` §2–§3.
 - **Glow direction.** The glow moves the tone index toward the BRIGHTER end of `tones`, whatever the order. A sky that
   is brightest at the top (under a water surface, inside a cave mouth looking up, fog lit from above) needs nothing
   special: list its tones top → bottom (bright first) and the glow still brightens. `glow.toward: 'dark'` darkens
@@ -512,17 +515,16 @@ cloud plates, a noise-masked fog band and tree crowns near its value, it comes o
 | its reflection | mirror the sky into the water BEFORE painting the disc; lay its path with `streakField` (`focus` under it) | a mirrored second disc |
 
 ```js
-const MOON = rampFrom([0x5c6478, 0x9aa0a8, 0xd2d2c8, 0xf4f0e0], 6);   // placeholders
+const MOON = rampFrom([0x5c6478, 0x9aa0a8, 0xd2d2c8, 0xf4f0e0], 6);  // placeholders
 RAMPS.push(MOON);
-const WISP = (x, y) => Math.max(0, 1 - Math.abs(y - 92) / 8) * valueNoise(x * 0.03, y * 0.15, 3);   // a band across it
-STAGES.push({ name: 'moon', paint(ctx) {                               // after the sky stage (and after its water mirror)
+const WISP = (x, y) => Math.max(0, 1 - Math.abs(y - 92) / 8) * valueNoise(x * 0.03, y * 0.15, 3);  // a band across it
+STAGES.push({ name: 'moon', paint(ctx) {  // after the sky stage (and after its water mirror)
   discBody(ctx.layers.sky, 470, 90, 22, MOON, { light: [-0.4, -0.3], seed: ctx.seed, haze: (x, y) => WISP(x, y) * 1.4, hazeTo: 1 });
 } });
 ```
 
 Check it after the bake: `discCover(BAKED.buffers.sky, [BAKED.buffers.mid, BAKED.buffers.near], 470, 90, 22, MOON)`
-→ `pieces` ≤ 2 and `nearValue` ≤ 0.1. On a test frame the chopped moon measured 24 % covered in 3 pieces; with the
-band painted in, 0 % and 1 piece.
+→ `pieces` ≤ 2 and `nearValue` ≤ 0.1.
 
 ### 8.10 Foreground frame (framing masses)
 
@@ -532,18 +534,18 @@ something: shaped parts the light can model (rock facets, beam lips, leaf cluste
 its own normal; put them on a lit framing layer so the key models them at a share of its strength.
 
 ```js
-const INK = rampFrom([0x07080c, 0x141820, 0x242c38, 0x384452], 6);   // placeholder: the darkest plane's own ramp
+const INK = rampFrom([0x07080c, 0x141820, 0x242c38, 0x384452], 6);  // placeholder: the darkest plane's own ramp
 RAMPS.push(INK, litRamp(INK, [0.7, 0.66, 0.6], { fill: ENV.ambient.near, steps: 4, from: 0, to: 1 }));
-LAYERS[5].z = 0.24;                                                 // the bench's 'front' layer: lit, not flat ink
+LAYERS[5].z = 0.24;  // the bench's 'front' layer: lit, not flat ink
 STAGES.push({ name: 'frame', paint(ctx) {
   const F = ctx.layers.front, seed = ctx.seed;
   F.brush({ z: 0.24, occ: 0 });
-  frameRock(F, { x: 50, y: 362, w: 150, h: 80, n: 8, lean: 0.25, ramp: INK, body: 2, seed });      // a pile, bottom-left
-  F.brush({ z: 0.235 });                                            // the nearer rock last, a byte nearer
+  frameRock(F, { x: 50, y: 362, w: 150, h: 80, n: 8, lean: 0.25, ramp: INK, body: 2, seed });  // a pile, bottom-left
+  F.brush({ z: 0.235 });  // the nearer rock last, a byte nearer
   frameRock(F, { x: 130, y: 362, w: 90, h: 40, n: 6, lean: -0.3, ramp: INK, body: 2, seed: seed + 1 });
   bladeFan(F, 170, 362, { n: 9, len: [16, 34], width: 4, spread: 1.5, ramp: INK, body: 2, seed });
-  frameMember(F, 612, -4, 620, 210, 14, { ramp: INK, body: 2, seed });                              // a post, right edge
-  frameMember(F, 500, 22, 644, 22, 9, { ramp: INK, body: 2, joints: 30, bolts: 15, seed });         // a beam across it
+  frameMember(F, 612, -4, 620, 210, 14, { ramp: INK, body: 2, seed });  // a post, right edge
+  frameMember(F, 500, 22, 644, 22, 9, { ramp: INK, body: 2, joints: 30, bolts: 15, seed });  // a beam across it
   frameLeaves(F, { x: 530, y: 26, dir: [-0.3, 1], reach: 80, clusters: 4, ramp: INK, body: 2, seed: seed + 2 });
 } });
 ```
@@ -555,14 +557,10 @@ STAGES.push({ name: 'frame', paint(ctx) {
 | area | 10–20 % of the frame (a still: 1–2 corners; a game: scene ends and corners, the centre under 5 %) |
 | silhouette | breaks every 30–60 px: a notch, a gap showing the scene, a part standing out of the edge (grass, a post, a leaf cluster) |
 | a full-width band (a counter front, a lintel, a ceiling, a bank) | members with joints and lips, things on it or hanging off it, gaps; never one rectangle |
-| a dark scene (night, a cave, dim dusk) | a weak key cannot model z .2–.26, and the masses vanish into the dark: rim them from a light near them (a soft `'point'` placed so its edge grazes them), or keep them flat ink (z < .18) with a 1 px lit edge row on the side toward the light. Pale grey framing means its lit ramp was built for a stronger key than the scene has: build it from the real key (`litRamp(INK, key colour × intensity)`) |
+| a dark scene (night, a cave, dim dusk) | a weak key cannot model z .2–.26, and the masses vanish into the dark: rim them from a light near them (a soft `'point'` placed so its edge grazes them), or paint them as ink in two or three unlit tones (§8.30) with a 1 px lit edge row on the side toward the light. Pale grey framing means its lit ramp was built for a stronger key than the scene has: build it from the real key (`litRamp(INK, key colour × intensity)`) |
 
 **Ink in two or three tones:** §8.30. For ink that must hold one exact tone under any light, give the painter
 `unlit: true` (a material that ignores key, fill and lamps: `light.md` §18) instead of tuning `env.frame`.
-
-On the test scene of §8.24, round ink blobs as the bottom frame plus a flat sky and fogged planes gave dark / mid /
-light planes of 4.5 / 24 / 71 %; with framing masses and the rest of §8.24: 10.1 / 25 / 65 % (the daylight gallery
-render: 10.6 / 33 / 56 %).
 
 ### 8.11 Fog and haze
 
@@ -573,7 +571,7 @@ palette. Plane tones + full fog add up: use `planeTones(…, { strength: .5–.6
 
 ```js
 ENV.fog = { near: hexToLinear(SKY[1]), far: hexToLinear(SKY[3]), start: 0.6, density: 1 };
-ENV.well = { x: 470, parallax: PARALLAX.BG3 };                      // the light source, in FAR-layer px
+ENV.well = { x: 470, parallax: PARALLAX.BG3 };  // the light source, in FAR-layer px
 ENV.shafts = { mode: 'parallel', dir: [-0.3, 1], color: [1, 0.92, 0.78], intensity: 0.5, levels: 3,
   source: { x: 0.74, y: 0, radius: 0.12, radiusY: 0.8, power: 2 }, streak: { contrast: 0.2 } };
 ```
@@ -586,12 +584,12 @@ emitters inside it (wider than tall: never discs). Put it on its own layer betwe
 into it and what is in front stands out of it.
 
 ```js
-const FOGT = [0x2a3850, 0x38485f, 0x56687e, 0x8a826e];                // deep, body, lit rim, glow (placeholders)
+const FOGT = [0x2a3850, 0x38485f, 0x56687e, 0x8a826e];  // deep, body, lit rim, glow (placeholders)
 RAMPS.push(FOGT);
 STAGES.push({ name: 'fog bank', paint(ctx) {
   const P = new Plate(W, H);
   fogBank(P, { top: 236, depth: 22, roll: 8, cell: 90, light: [0.5, -1], lights: [300, 244, 18], seed: ctx.seed });
-  P.flush(ctx.layers.mid.brush({ z: Z.BG2, occ: 0 }), FOGT);           // tone k → FOGT[k − 1]
+  P.flush(ctx.layers.mid.brush({ z: Z.BG2, occ: 0 }), FOGT);  // tone k → FOGT[k − 1]
 } });
 ```
 
@@ -614,15 +612,15 @@ A light = emissive px (what you see glow) + an `addLight` (what it lights) + blo
 level of flickering px constant (`emisGIOcc`), flicker the flame, step the cast light in a few levels (≤ ±10 %).
 
 ```js
-const LAMP = { x: 252, y: 250 };                                    // world px of the flame
+const LAMP = { x: 252, y: 250 };  // world px of the flame
 STAGES.push({ name: 'lamp', paint(ctx) {
   const P = ctx.layers.play;
   P.brush({ z: Z.PROP, occ: 0, emis: 0 }).rect(LAMP.x - 1, LAMP.y + 4, 2, 50, STONE[2]).rect(LAMP.x - 4, LAMP.y - 5, 8, 2, STONE[2]);
-  P.brush({ occ: emisGIOcc(160), emis: 220 }).rect(LAMP.x - 2, LAMP.y - 3, 4, 7, GLOW[2]);   // ≥ 2×2 px source; post occ 0
+  P.brush({ occ: emisGIOcc(160), emis: 120 }).rect(LAMP.x - 2, LAMP.y - 3, 4, 7, GLOW[2]);  // a lamp body: emis 90–130
   P.brush({ z: Z.SURFACE, occ: 255, emis: 0 });
 } });
 FRAME.push((r, t) => {
-  const f = 1 + 0.03 * Math.round(2 * wave(t, T, 7) + wave(t, T, 13, 0.3));   // whole cycles per loop, 7 levels
+  const f = 1 + 0.03 * Math.round(2 * wave(t, T, 7) + wave(t, T, 13, 0.3));  // whole cycles per loop, 7 levels
   r.addLight({ x: LAMP.x, y: LAMP.y, color: hexToLinear(0xffb062), intensity: 1.6 * f, radius: 140, kind: 'point' });
 });
 ```
@@ -645,7 +643,7 @@ STAGES.push({ name: 'window', paint(ctx) {
   P.rect(WIN.x, WIN.y + 28, WIN.w, 2, STONE[1]).brush({ z: Z.SURFACE, occ: 255 });
 } });
 FRAME.push((r) => addAreaLight(r, { shape: 'rect', ...WIN, edges: 'lrb', offset: 2,
-  color: hexToLinear(0xffc890), intensity: 0.5, radius: 130 }));    // every sample counts against the 12-light budget
+  color: hexToLinear(0xffc890), intensity: 0.5, radius: 130 }));  // every sample counts against the 12-light budget
 ```
 
 ### 8.13 Particles
@@ -685,12 +683,12 @@ const VX = new Float32Array(8), VY = new Float32Array(8);
 let signOn = -1;
 FRAME.push((r, t) => {
   r.batch.style(VS);
-  for (let v = 0; v < 7; v++) {                                     // (a) vines under the ledge
+  for (let v = 0; v < 7; v++) {  // (a) vines under the ledge
     const x0 = 280 + v * 14, len = 12 + ((hash2(v, 3, 7) * 30) | 0), w = loopWind(x0, t, T);
     for (let k = 0; k < 8; k++) { const d = (k / 7) * len; VX[k] = x0 + swayAt(d, len, w, 3); VY[k] = 184 + d; }
     r.batch.polyline(VX, VY, 8, 1, LEAF[3]);
   }
-  const on = pulse(t, T, 2, 0, 0.7);                                // (b) a sign that switches twice per loop
+  const on = pulse(t, T, 2, 0, 0.7);  // (b) a sign that switches twice per loop
   if (on === signOn || !BAKED) return;
   signOn = on;
   BAKED.buffers.play.brush({ z: Z.WALL - 0.01, occ: 0, emis: on ? 200 : 0 }).rect(176, 120, 14, 6, on ? GLOW[2] : STONE[2]);
@@ -703,25 +701,23 @@ FRAME.push((r, t) => {
 **Start from the operator:** a liquid, wet or polished surface is a material with `light: { reflect, receive, gloss }`
 plus a reflection of each plane in that plane (`references/light.md`, Reflection), moved by a field
 (`references/motion.md`, Fields). Without those three a liquid reads as a painted band. The block below is the
-kit path on one small recess, kept as a worked example of the order of painting and of surface life as per-frame fx.
-
-There is no water system: compose it. A recess painted after its surround needs the z-test off; the surface life
+kit path on one small recess: a recess painted after its surround needs the z-test off, and the surface life
 (glints, ripples) is per-frame fx.
 
 ```js
 const POOL = { x0: 128, x1: 236, y: 304, d: 12 };
 STAGES.push({ name: 'water', paint(ctx) {
   const P = ctx.layers.play;
-  P.brush({ z: Z.SURFACE + 0.03, occ: 0, ztest: false });           // deeper than the floor it is cut into
+  P.brush({ z: Z.SURFACE + 0.03, occ: 0, ztest: false });  // deeper than the floor it is cut into
   for (let y = POOL.y; y < POOL.y + POOL.d; y++) for (let x = POOL.x0; x <= POOL.x1; x++)
     P.put(x, y, y === POOL.y ? SKY[4] : ditherPick(x, y, (y - POOL.y) / POOL.d, SKY[2], STONE[2], { width: 0.3 }));
   P.brush({ z: Z.SURFACE, occ: 255, ztest: true });
 } });
 FRAME.push((r, t) => {
   r.fx.style({ blend: 'add', lit: false, gain: 1, z: 0 });
-  for (let x = POOL.x0 + 4; x < POOL.x1 - 4; x += 7)                // glints: 2 px dashes blinking in turn
+  for (let x = POOL.x0 + 4; x < POOL.x1 - 4; x += 7)  // glints: 2 px dashes blinking in turn
     if (pulse(t, T, 3, hash2(x, 1, 7), 0.3)) r.fx.rect(x, POOL.y + 2 + (x % 3), 2, 1, SKY[5], 0.45);
-  const k = cycle(t, T, 2);                                         // a ripple, 2 per loop
+  const k = cycle(t, T, 2);  // a ripple, 2 per loop
   r.fx.ring((POOL.x0 + POOL.x1) / 2, POOL.y + 6, 4 + k * 40, 1, SKY[5], 0.4 * (1 - k), 0.2);
 });
 ```
@@ -741,24 +737,24 @@ Leave the play layer EMPTY over open water (or paint only its own reflections an
 paints water rows hides the reflections of the layers behind it.
 
 ```js
-const WLINE = { far: 220, mid: 250, near: 300 };                    // waterline of each plane (layer px; fixed camera)
-STAGES.push({ name: 'reflect', paint(ctx) {                         // after the planes are painted
+const WLINE = { far: 220, mid: 250, near: 300 };  // waterline of each plane (layer px; fixed camera)
+STAGES.push({ name: 'reflect', paint(ctx) {  // after the planes are painted
   const down = createStepper([STONE, EARTH, LEAF, SKY]), seed = ctx.seed;
   const S = ctx.layers.sky, F = ctx.layers.far, M = ctx.layers.mid;
   reflectBand(S, S, { x: 0, y: WLINE.far, w: W, h: H - WLINE.far, srcY: WLINE.far, gap: 0, jitter: 0, emis: 0.4 });
   reflectBand(F, F, { x: 0, y: WLINE.far, w: W, h: 40, srcY: WLINE.far, tone: (c) => down(c, -1), gap: 0.4, seed });
   reflectBand(M, M, { x: 0, y: WLINE.mid, w: W, h: 70, srcY: WLINE.mid, tone: (c) => down(c, -2), gap: 0.35, seed });
 } });
-const MIR = { row: 1, jitter: 1, gap: 0.45, stretch: 1, src: [Z.FRONT - 0.05, Z.WALL], seed: 4 };   // hoisted
+const MIR = { row: 1, jitter: 1, gap: 0.45, stretch: 1, src: [Z.FRONT - 0.05, Z.WALL], seed: 4 };  // hoisted
 FRAME.push((r, t) => {
-  const step = Math.floor(cycle(t, T, 1) * T * 6);                  // 6 re-rolls a second, whole per loop
-  const bob = Math.round(1.2 * wave(t, T, 2)), top = WLINE.near - 5 + bob;   // a platform rides 1–2 px
+  const step = Math.floor(cycle(t, T, 1) * T * 6);  // 6 re-rolls a second, whole per loop
+  const bob = Math.round(1.2 * wave(t, T, 2)), top = WLINE.near - 5 + bob;  // a platform rides 1–2 px
   r.batch.style({ z: Z.PROP, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
-  for (let y = top; y < WLINE.near; y++) r.batch.rect(200, y, 40, 1, y === top ? EARTH[5] : EARTH[3]);   // cut at the line
+  for (let y = top; y < WLINE.near; y++) r.batch.rect(200, y, 40, 1, y === top ? EARTH[5] : EARTH[3]);  // cut at the line
   r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: Z.PROP + 0.02 }).mirrorStyle(MIR)
-    .mirror(0, WLINE.near, W, H - WLINE.near, WLINE.near, 0x8090b0, 0.85, step);   // tint: darker, cooler than the thing
-  r.fx.style({ z: 0 }).rect(198 - (bob > 0 ? 2 : 0), WLINE.near, 44 + (bob > 0 ? 4 : 0), 1, SKY[4], 0.8);   // contact line
-  for (let k = 0; k < 16; k++) {                                     // ripples: UNLIT, in the sky's lighter tones
+    .mirror(0, WLINE.near, W, H - WLINE.near, WLINE.near, 0x8090b0, 0.85, step);  // tint: darker, cooler than the thing
+  r.fx.style({ z: 0 }).rect(198 - (bob > 0 ? 2 : 0), WLINE.near, 44 + (bob > 0 ? 4 : 0), 1, SKY[4], 0.8);  // contact line
+  for (let k = 0; k < 16; k++) {  // ripples: UNLIT, in the sky's lighter tones
     const y = WLINE.mid + 6 + Math.floor(hash2(k, 7, 1) * 100), x = Math.round((hash2(k, 8, 1) * W + cycle(t, T, 1, hash2(k, 9, 1)) * 40) % W);
     if (pulse(t, T, 2, hash2(k, 10, 1), 0.7)) r.fx.rect(x, y, 4 + Math.round((y - WLINE.mid) / 10), 1, SKY[4], 0.7);
   }
@@ -775,7 +771,9 @@ FRAME.push((r, t) => {
   layer, draw them at a z just FARTHER than the water: the water hides the part under the line. A 1 px lighter contact
   line that widens when the thing sinks, and its reflection (`fx.mirror`) bobbing with it, sell the float.
 - Order in the bake: sky, then silhouettes (`tone` one or two steps darker), then near edges. A light h px above the
-  water reflects h px below it. `keep(x, y)` limits a reflection to a puddle's mask; `stretch` > 1 shortens it.
+  water reflects h px below it. `keep(x, y)` limits a reflection to a puddle's mask. `stretch` > 1 compresses the
+  image toward the line: a strip h px deep seen in SECTION shows only h × stretch px above it, so a thin one sets
+  `stretch` = px of scene to show / px of strip, or it mirrors just its own bank (`light.md` §19).
 - Wet ground (no standing water): only short streaks under lights (≈ the light's height × 0.3), no mirrored silhouettes.
 - **Open water** (a large share of the frame) is a calm area: mirrored sky plus soft swells, swell lines, a lit path,
   shimmer and caustics (§8.21).
@@ -798,17 +796,17 @@ ordered dither anchored to the layer, the edge that faces the light a step brigh
 
 ```js
 const VCOL = { mist: SKY[4], smoke: STONE[6], curtain: 0x80e0c0 };
-RAMPS.push(veilTones([SKY[2], SKY[3], STONE[4], LEAF[3]], VCOL.mist, [0.2, 0.4, 0.6]),   // levels × alpha
+RAMPS.push(veilTones([SKY[2], SKY[3], STONE[4], LEAF[3]], VCOL.mist, [0.2, 0.4, 0.6]),  // levels × alpha
   veilTones([SKY[2], SKY[3]], VCOL.smoke, [0.3, 0.6, 0.9]), veilTones([SKY[1], SKY[2]], VCOL.curtain, [0.17, 0.33, 0.5], 'add'));
-const MISTV = { levels: 3, cell: [56, 9], grain: 0.75, edge: 0.9, wrap: 8, seed: 1 };          // hoisted: no per-frame object
+const MISTV = { levels: 3, cell: [56, 9], grain: 0.75, edge: 0.9, wrap: 8, seed: 1 };  // hoisted: no per-frame object
 const SMOKEV = { levels: 3, cell: [14, 14], grain: 0.7, edge: 0.55, shade: 0.35, light: [-0.6, -0.8], wrap: 9, seed: 2 };
 const SHEETV = { levels: 3, cell: [4, 46], grain: 0.9, edge: 0.7, parallax: PARALLAX.SKY, wrap: 40, seed: 3 };
 FRAME.push((r, t) => {
-  const fx = r.fx, u = t / T;                                       // 0..1 over the loop
+  const fx = r.fx, u = t / T;  // 0..1 over the loop
   fx.style({ blend: 'alpha', lit: true, gain: 1, z: 0, air: true });
-  fx.veilStyle(MISTV).veilRect(-20, 290, W + 40, 36, VCOL.mist, 0.6, -u * 8 * 56, 0);    // drifts one wrap per loop
+  fx.veilStyle(MISTV).veilRect(-20, 290, W + 40, 36, VCOL.mist, 0.6, -u * 8 * 56, 0);  // drifts one wrap per loop
   fx.veilStyle(SMOKEV).plume(450, 250, 500, 110, 6, 30, VCOL.smoke, 0.9, 40 + loopWind(0, t, T, 8), 0.35, 0, u * 9 * 14);
-  fx.style({ blend: 'add', lit: false, z: Z.SKY });                 // behind everything: only open sky shows it
+  fx.style({ blend: 'add', lit: false, z: Z.SKY });  // behind everything: only open sky shows it
   fx.veilStyle(SHEETV).plume(200, 60, 520, 40, 26, 34, VCOL.curtain, 0.5, 30, 0, u * 40 * 4, 0);
 });
 ```
@@ -850,16 +848,16 @@ FRAME.push((r, t) => {
   weighs the G-buffer's emissive byte): switch them off or keep them out from behind it.
 
 ```js
-const STEAM = 0xe8ecf0, LAMP = [1, 0.62, 0.3];                      // placeholders
-RAMPS.push(veilTones([STONE[3], STONE[4], EARTH[3]], 0xf8c890, [0.2, 0.4, 0.6], 'scatter', 0.3),   // steam × the lamp
-  veilTones([EARTH[2]], EARTH[4], [0.25, 0.5]));                    // billows on the solid wall
+const STEAM = 0xe8ecf0, LAMP = [1, 0.62, 0.3];  // placeholders
+RAMPS.push(veilTones([STONE[3], STONE[4], EARTH[3]], 0xf8c890, [0.2, 0.4, 0.6], 'scatter', 0.3),  // steam × the lamp
+  veilTones([EARTH[2]], EARTH[4], [0.25, 0.5]));  // billows on the solid wall
 const STEAMV = { levels: 3, cell: [12, 14], grain: 0.7, edge: 0.55, shade: 0.35, light: [0.8, -0.6], wrap: 9, seed: 4 };
 const WALLV = { levels: 4, cell: [26, 20], grain: 0.8, edge: 0.4, shade: 0.4, light: [0, -1], core: 1, wrap: 8, seed: 5 };
 const BILLOWV = { levels: 2, cell: [22, 16], grain: 0.9, edge: 0.5, dither: 0, core: 0, wrap: 8, seed: 6 };
 FRAME.push((r, t) => {
   r.addLight({ x: 420, y: 230, color: LAMP, intensity: 1.6, radius: 220, kind: 'point' });
   r.fx.style({ blend: 'alpha', lit: true, gain: 1.6, z: 0, absorb: 0.3 }).veilStyle(STEAMV)
-    .plume(330, 300, 340, 120, 7, 34, STEAM, 0.6, 30, 0.35, 0, (t / T) * 9 * 14);       // one wrap per loop
+    .plume(330, 300, 340, 120, 7, 34, STEAM, 0.6, 30, 0.35, 0, (t / T) * 9 * 14);  // one wrap per loop
   r.fx.style({ blend: 'mix', lit: false, absorb: 1 }).veilStyle(WALLV).veilRect(-40, 60, 200, 250, EARTH[2], 1, (t / T) * 8 * 26, 0);
   r.fx.style({ blend: 'alpha' }).veilStyle(BILLOWV).veilRect(-30, 70, 170, 220, EARTH[4], 0.5, (t / T) * 8 * 22, 0);
 });
@@ -901,8 +899,8 @@ them. Then they scroll exactly with the layer and stay rigid.
 ```js
 const P_MID = { x: 0, y: 0 };
 FRAME.push((r, t) => {
-  liveFromLayer(P_MID, 200, 120, PARALLAX.BG2, r.camera);           // layer px (200, 120) of the 'mid' layer
-  r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: Z.BG2 });   // an opaque palette colour: survives the snap
+  liveFromLayer(P_MID, 200, 120, PARALLAX.BG2, r.camera);  // layer px (200, 120) of the 'mid' layer
+  r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: Z.BG2 });  // an opaque palette colour: survives the snap
   if (pulse(t, T, 3, 0, 0.5)) r.fx.rect(P_MID.x, P_MID.y, 3, 3, GLOW[2], 1);
 });
 ```
@@ -920,7 +918,7 @@ layer repeats with period p × dx (p = its parallax). `loopPan` checks the numbe
 and `ridgeline({ period })` make the layers repeat.
 
 ```js
-const pan = loopPan({ T, dx: 1280, parallax: [0, PARALLAX.BG3, PARALLAX.BG2, PARALLAX.BG1, 1] });   // throws if p·dx is not whole
+const pan = loopPan({ T, dx: 1280, parallax: [0, PARALLAX.BG3, PARALLAX.BG2, PARALLAX.BG1, 1] });  // throws if p·dx is not whole
 // on the bench: LAYERS[0].parallax = 0 (the sky never moves); the grid (and its rects) W + pan.dx wide. Every other
 // layer: paint one period, then tile it (this stage runs last).
 STAGES.push({ name: 'tile', paint(ctx) {
@@ -982,13 +980,13 @@ reads rich with five things, whatever the expanse is:
 colours (a shifted px is still a palette colour), cheap (one copy of the frame per frame, only when used).
 
 ```js
-const HEAT = { row: 1, cell: 10, edge: 0.4, parallax: 1, seed: 3 };            // above something hot: small cells, fast
-const MIRAGE = { row: 2, cell: 48, edge: 0.25, parallax: PARALLAX.BG3, seed: 4 };   // a far band: wide cells, slow
+const HEAT = { row: 1, cell: 10, edge: 0.4, parallax: 1, seed: 3 };  // above something hot: small cells, fast
+const MIRAGE = { row: 2, cell: 48, edge: 0.25, parallax: PARALLAX.BG3, seed: 4 };  // a far band: wide cells, slow
 const HP = { x: 0, y: 0 };
 FRAME.push((r, t) => {
   r.fx.style({ z: 0 }).shimmerStyle(HEAT).shimmer(300, 190, 40, 110, 2, (6 * t) / T);
-  liveFromLayer(HP, 0, 226, PARALLAX.BG3, r.camera);                              // the band belongs to the far layer
-  r.fx.style({ z: Z.BG3 - 0.01 }).shimmerStyle(MIRAGE).shimmer(HP.x, HP.y, W, 14, 1, (2 * t) / T);   // only far px move
+  liveFromLayer(HP, 0, 226, PARALLAX.BG3, r.camera);  // the band belongs to the far layer
+  r.fx.style({ z: Z.BG3 - 0.01 }).shimmerStyle(MIRAGE).shimmer(HP.x, HP.y, W, 14, 1, (2 * t) / T);  // only far px move
 });
 ```
 
@@ -1013,26 +1011,26 @@ re-freeze). Every px always shows an exact palette colour.
 
 ```js
 const DAYC = rampFrom([0x4a6a96, 0x9ab4cc, 0xe8eee8], 8), DUSKC = rampFrom([0x2e2c58, 0x9a5a72, 0xf0a868], 8);
-const NIGHTC = rampFrom([0x0a0c1c, 0x1a2040, 0x30365a], 8);         // placeholders: index k − 1 = tone k
+const NIGHTC = rampFrom([0x0a0c1c, 0x1a2040, 0x30365a], 8);  // placeholders: index k − 1 = tone k
 RAMPS.push(DAYC, DUSKC, NIGHTC);
 const KEYS = [];
 let CLOCK = null;
 STAGES.push({ name: 'sky keys', paint(ctx) {
   const idx = [1, 2, 3, 4, 5, 6, 7, 8];
-  const plate = (gy) => {                                           // the glow where that key's sun is
+  const plate = (gy) => {  // the glow where that key's sun is
     const P = new Plate(W, H);
     skyGradient(P, 0, 0, W, H, idx, { seam: 5, warp: 6, glow: { x: 470, y: gy, r: 260, ry: 120, steps: 2, toward: 'end' }, seed: ctx.seed });
     return P;
   };
-  const A = plate(80), B = plate(250);                              // the glow sinks with the sun
+  const A = plate(80), B = plate(250);  // the glow sinks with the sun
   A.flush(ctx.layers.sky, DAYC, { despeckle: false });
   KEYS.push({ plate: A, colors: DAYC }, { plate: B, colors: DUSKC }, { plate: B, colors: NIGHTC });
 } });
 FRAME.push((r, t) => {
-  const u = (2 * t) / T;                                            // 0 day · 1 dusk · 2 night (a game: its own clock)
+  const u = (2 * t) / T;  // 0 day · 1 dusk · 2 night (a game: its own clock)
   if (!CLOCK && BAKED) CLOCK = createToneClock(BAKED.buffers.sky, KEYS, { sweep: 0.85, dir: 'down' });
   if (CLOCK && CLOCK.set(u)) r.updateLayerRect('sky', 0, CLOCK.y0, W, CLOCK.y1 - CLOCK.y0);
-  ENV.sun.intensity = 1.3 - 0.5 * u;                                // lit planes follow through the env (read every frame)
+  ENV.sun.intensity = 1.3 - 0.5 * u;  // lit planes follow through the env (read every frame)
 });
 ```
 
@@ -1065,17 +1063,16 @@ calm stretches between.
 | far range (BG3) | the UNION of two `ridgeline`s (`freq` .003 and .009, `slope` 2–3): peaks of different heights, never a row of teeth; bare tops on the highest only; `reliefNormals` + `ledges` every 14–18 px, `shadeNormals` | a step under the horizon sky, cool |
 | middle range (BG2) | rounder, lower, forested | its OWN hue (greener or warmer), a step darker |
 | near hills (BG1) | broad; tree lines and hedges (`scallopLine`, small `rMin`/`rMax`) | darker and more saturated still |
-| land (play) | seen from above: normals UP (`ny` −.7) and `occ 0`, or the key leaves it in half light and its body casts shadow over itself; fields as wide strips taller toward the viewer, each tilted ± .25 in `nx` so the LIGHT makes the patchwork | the brightest lit plane |
+| land (play) | seen from above: normals UP (`ny` −.7) and `occ 0`, or the key leaves it in half light and its body casts shadow over itself; fields as wide strips taller toward the viewer, each tilted ± .25 in `nx` so the LIGHT makes the patchwork; what stands on it and its shadow: `light.md` §22 | the brightest lit plane |
 | focus | props, ruins, trees (`frameMember` + `frameLeaves` in mid tones), growth massed here; on the land: a nearer z (§4) | full range |
 | frame | framing masses at z .24, 10–20 % of the frame | darkest |
 
 Env: `fog.density` .35–.45 (not .8–1.1), `start` .55, `fog.form` .6–.7; `sun.face` .5–.6, `wrap` .9; a `litRamp` per
-far plane with its own fog share (`light.md` §14). On a test scene, dark / mid / light planes
-went from 4.5 / 24 / 71 % (a smooth sky with thin strips, two fogged tones per plane, round ink blobs) to
-10.1 / 25 / 65 %, local contrast 0 → .14 and flat share 74 → 27 %; the daylight gallery render: 10.6 / 33 / 56 %, .12, 21 %.
+far plane with its own fog share (`light.md` §14). On a test scene, dark / mid / light planes went from 4.5 / 24 /
+71 % (a smooth sky, two fogged tones per plane, round ink blobs) to 10.1 / 25 / 65 % and the flat share 74 → 27 %.
 
 ```js
-const RANGE = rampFrom([0x1a2038, 0x3c4a74, 0x6a7ca4, 0x9eb0cc, 0xd0dae6], 10);   // placeholders: one hue per plane
+const RANGE = rampFrom([0x1a2038, 0x3c4a74, 0x6a7ca4, 0x9eb0cc, 0xd0dae6], 10);  // placeholders: one hue per plane
 const WOODED = rampFrom([0x0c1820, 0x1e3a40, 0x3a6062, 0x6a8e84, 0xa8c0ac], 10);
 Object.assign(ENV, { fog: { near: [0.38, 0.5, 0.66], far: [0.6, 0.7, 0.8], start: 0.55, density: 0.4, form: 0.65 },
   sun: { ...ENV.sun, intensity: 1.55, wrap: 0.9, face: 0.55 } });
@@ -1085,8 +1082,8 @@ RAMPS.push(RANGE, WOODED, litRamp(RANGE, SUN, { fill: ENV.ambient.far, fog: ENV.
   ...mixRamps([LEAF.slice(2, 8)], [SUN], { fill: ENV.ambient.near, steps: 7, from: 0, to: 1 }));
 STAGES.push({ name: 'ranges', paint(ctx) {
   const seed = ctx.seed, A = new Plate(W, H), B = new Plate(W, H);
-  ridgeline(A, { base: 0.46, amp: 0.15, tone: 1, ridge: 0.6, freq: 0.0032, slope: 3, seed });           // big peaks
-  ridgeline(A, { base: 0.51, amp: 0.09, tone: 1, ridge: 0.4, freq: 0.009, slope: 2.2, seed: seed + 1 });   // ∪ smaller
+  ridgeline(A, { base: 0.46, amp: 0.15, tone: 1, ridge: 0.6, freq: 0.0032, slope: 3, seed });  // big peaks
+  ridgeline(A, { base: 0.51, amp: 0.09, tone: 1, ridge: 0.4, freq: 0.009, slope: 2.2, seed: seed + 1 });  // ∪ smaller
   ridgeline(B, { base: 0.6, amp: 0.07, tone: 1, ridge: 0.3, freq: 0.007, slope: 1.5, seed: seed + 2 });
   for (const [P, L, R, z, every] of [[A, ctx.layers.far, RANGE, Z.BG3, 16], [B, ctx.layers.mid, WOODED, Z.BG2, 11]]) {
     L.brush({ z, occ: 0 });
@@ -1096,7 +1093,7 @@ STAGES.push({ name: 'ranges', paint(ctx) {
     shadeNormals(L, S, { dir: ENV.sun.dir, reach: 60 });
   }
 } });
-STAGES.push({ name: 'land', paint(ctx) {                            // land seen from above: faces up, no occluder
+STAGES.push({ name: 'land', paint(ctx) {  // land seen from above: faces up, no occluder
   const P = ctx.layers.play, seed = ctx.seed;
   for (let y = 250; y < 304; y++) for (let x = 0; x < W; x++) {
     const strip = Math.floor(Math.sqrt(y - 250) * 1.4), tilt = (hash2(Math.floor(x / 140 + strip * 0.7), strip, seed) - 0.5) * 0.5;
@@ -1116,16 +1113,16 @@ STAGES.push({ name: 'land', paint(ctx) {                            // land seen
 
 ### 8.25 Ground contact shadows outdoors (props and actors on a side-view floor)
 
-A short soft shadow under everything that stands on the ground anchors it in strong sun. `contactShadow` (`anim/shadow.js`)
-draws nested ellipses centred on the ground row; in a side view the ground's top is a few px tall and the layer
-right above it is a BACKGROUND layer, so the upper half of the ellipse lands on the frozen background (a smudge that
-moves with the actor: `rigid.mjs` fails on that layer). For a prop behind the ground's front (PROP .46 behind SURFACE
-.42) the ground also HIDES the shadow: only the leaking half shows. Make the ground the RECEIVER:
+A short soft shadow under everything that stands on the ground anchors it in strong sun. `contactShadow`
+(`anim/shadow.js`) draws the lower half of nested ellipses, from the ground row down, so nothing lands on the layer
+above the ground (`full: true`, its 10th argument, gives the whole ellipse). Drawn at a prop's own depth (PROP .46
+behind SURFACE .42) the ground HIDES it; drawn in front of the ground it also darkens whatever else lies in those
+rows. Make the ground the RECEIVER:
 
 ```js
-const GROUND_BAND = [Z.SURFACE - 0.02, Z.SURFACE + 0.03];          // the ground's own depth range (relief included)
+const GROUND_BAND = [Z.SURFACE - 0.02, Z.SURFACE + 0.03];  // the ground's own depth range (relief included)
 FRAME.push((r) => {
-  r.fx.style({ on: GROUND_BAND });                                  // sticky: contactShadow's own style keeps it
+  r.fx.style({ on: GROUND_BAND });  // sticky: contactShadow's own style keeps it
   contactShadow(r.fx, 330, 305, 30, Z.SURFACE - 0.01, 0, 0.6, 3);  // z just in front of the ground: a nearer actor
   contactShadow(r.fx, 470, 305, 16, Z.SURFACE - 0.01, 0, 0.6, 3);  // or prop still hides it, the ground receives it
   r.fx.style({ on: null });
@@ -1137,8 +1134,7 @@ FRAME.push((r) => {
 - Under a high sun: `w` ≈ the footprint, `alpha` .5–.7, 2–3 steps; it shrinks with `lift` (a jump). Leave the
   engine's cast shadow for tall things; the contact shadow is the dark line where they meet the ground.
 - Check: `rigid.mjs` on a scrolling scene (no background layer may change with the actors), and a 3× crop at the
-  feet. Without the ground band the shadow leaks above the ground line and hides under props; with it, it sits on
-  the ground only.
+  feet: with the ground band the shadow sits on the ground only.
 
 ### 8.26 Pickups and "something happened" feedback
 
@@ -1156,13 +1152,13 @@ replay or a recording shows the same frames.
 | the rest | from 0 | a sound (`sound.md`), a counter that pops (scale 1 → 2 → 1 over 0.15 s in the UI), a 0.1–0.15 camera `shake` only for big events |
 
 ```js
-const GOLD = rampFrom([0x6a4a10, 0xc08a20, 0xf0c850, 0xfff0b0], 4);   // placeholders
+const GOLD = rampFrom([0x6a4a10, 0xc08a20, 0xf0c850, 0xfff0b0], 4);  // placeholders
 RAMPS.push(GOLD, veilTones([SKY[2], SKY[3], STONE[3]], GOLD[3], [0.5, 1], 'add'));
-const ITEM = { x: 300, y: 280, at: 2 };                             // collected at t = 2 s
+const ITEM = { x: 300, y: 280, at: 2 };  // collected at t = 2 s
 FRAME.push((r, t) => {
   const tc = t - ITEM.at, fx = r.fx;
   fx.style({ blend: 'add', lit: false, gain: 1.3, z: 0 });
-  if (tc < 0) {                                                     // idle
+  if (tc < 0) {  // idle
     r.batch.style({ z: Z.ACTOR, occ: 0, emis: 50, emisGI: null, outline: null, shade: 'flat' });
     r.batch.rect(ITEM.x - 3, ITEM.y - 4, 6, 8, GOLD[2]).rect(ITEM.x - 2, ITEM.y - 3, 2, 5, GOLD[3]);
     if (t % 1.2 < 0.25) fx.star(ITEM.x + 3, ITEM.y - 4, 3, GOLD[3], 0.9);
@@ -1209,18 +1205,18 @@ const ROOM = createRoom({ view: [W, H], back: [250, 100, 440, 262], vp: [340, 17
 const BEAM = 0xfff0c8, OUT = { x: 0, y: 0, k: 1, z: 0 };
 RAMPS.push(veilTones([STONE[3], STONE[4], EARTH[3], EARTH[4]], BEAM, [0.12, 0.24, 0.36], 'add'));
 STAGES.push({ name: 'room', paint(ctx) {
-  const P = ctx.layers.play.brush({ ztest: false });                // the room owns every px of this layer
+  const P = ctx.layers.play.brush({ ztest: false });  // the room owns every px of this layer
   paintRoom(P, ROOM, (q) => {
-    if (q.surf === SURF.FLOOR) {                                    // boards along the depth: seams meet at the eye
+    if (q.surf === SURF.FLOOR) {  // boards along the depth: seams meet at the eye
       const u = (q.X - ROOM.vx) / 16, board = Math.floor(u), off = hash2(board, 1, 7) * 60;
       return rampAt(EARTH, (u - board) * 16 < q.px || (q.b + off) % 60 < q.pb ? 2 : 5);
     }
-    if (q.surf === SURF.CEIL) return rampAt(EARTH, q.b % 46 < 8 ? 3 : 1);   // joists across
-    const u = q.surf === SURF.BACK ? q.X : q.b;                     // material in the plane's coordinates: it recedes
+    if (q.surf === SURF.CEIL) return rampAt(EARTH, q.b % 46 < 8 ? 3 : 1);  // joists across
+    const u = q.surf === SURF.BACK ? q.X : q.b;  // material in the plane's coordinates: it recedes
     return rampAt(STONE, 5 + textureStep(Math.round(u), Math.round(q.Y), ctx.seed, { mid: 0, course: 7, run: 34 }));
-  }, { dz: (q) => (q.surf === SURF.CEIL && q.b % 46 < 8 ? -4 : 0) });     // joists nearer than the ceiling
+  }, { dz: (q) => (q.surf === SURF.CEIL && q.b % 46 < 8 ? -4 : 0) });  // joists nearer than the ceiling
   P.brush({ ztest: true });
-  ROOM.project(300, 262, 120, OUT);                                 // a crate 120 px in front of the back wall
+  ROOM.project(300, 262, 120, OUT);  // a crate 120 px in front of the back wall
   const w = Math.round(24 * OUT.k), h = Math.round(18 * OUT.k), x0 = Math.round(OUT.x - w / 2), y0 = Math.round(OUT.y) - h;
   P.brush({ z: OUT.z - 0.004, occ: 0 }).rect(x0, y0, w, h, EARTH[5]);
   shapeNormals(P, x0, y0, w, h, 'box', { w, h });
@@ -1228,7 +1224,7 @@ STAGES.push({ name: 'room', paint(ctx) {
 } });
 const FAN = new Float32Array(6 * 5), BEAMV = { levels: 3, cell: [7, 70], grain: 0.45, edge: 0.95, dither: 0.3, turn: 'axis', seed: 7 };
 FRAME.push((r) => {
-  const n = shaftFan(FAN, { x: 60, y: 70, w: 60, h: 130 }, [-260, -320], 320, 5, { spread: 1.7 });   // window in the left wall
+  const n = shaftFan(FAN, { x: 60, y: 70, w: 60, h: 130 }, [-260, -320], 320, 5, { spread: 1.7 });  // window in the left wall
   r.fx.style({ blend: 'add', lit: false, gain: 1, z: ROOM.rowZ(H - 1), air: true }).veilStyle(BEAMV);
   for (let k = 0; k < n; k++) r.fx.plume(FAN[k * 6], FAN[k * 6 + 1], FAN[k * 6 + 2], FAN[k * 6 + 3], FAN[k * 6 + 4], FAN[k * 6 + 5], BEAM, 0.34, 0, 0.55);
 });
@@ -1242,8 +1238,8 @@ FRAME.push((r) => {
   land (`references/light.md` §7).
 - **A street**: the same stage with `ceiling: false` (a sky layer behind) and `backWall: false` (a far layer at the
   street's end); facades are the side walls, with windows laid out in (`q.b`, `q.Y`).
-- What it changes (seen on two test scenes, a store room and a street): frontal planes with a pasted window and parallel stripes
-  become receding walls, boards and joists, props sized by depth and a fan of beams. Cost: `paintRoom` over 640 × 360 ≈ 4–9 ms (Node).
+- What it changes: frontal planes with a pasted window and parallel stripes become receding walls, boards and
+  joists, props sized by depth and a fan of beams. Cost: `paintRoom` over 640 × 360 ≈ 4–9 ms (Node).
 
 ### 8.28 Many of one kind
 
@@ -1271,10 +1267,10 @@ const LIT = [[200, 120], [232, 118], [262, 124], [300, 120], [330, 122]];
 FRAME.push((r, t) => {
   r.fx.style({ blend: 'alpha', lit: false, gain: 1.4, z: 0 });
   for (let k = 0; k < LIT.length; k++) {
-    const on = staggerOn(k, LIT.length, t, T, { dark: 0.8 });        // at most one dark at a time
+    const on = staggerOn(k, LIT.length, t, T, { dark: 0.8 });  // at most one dark at a time
     if (on > 0) r.fx.rect(LIT[k][0], LIT[k][1], 3, 4, on === 1 ? GLOW[2] : GLOW[1], 1);
   }
-  const shut = 1 - loopSpan(t, T, 1.5, 4.5, 0.3);                   // a door: open 1.5 s → 4.5 s, eased 0.3 s
+  const shut = 1 - loopSpan(t, T, 1.5, 4.5, 0.3);  // a door: open 1.5 s → 4.5 s, eased 0.3 s
   r.fx.rect(420, 250, Math.round(14 * shut), 40, EARTH[3], 1);
   r.addLight({ x: 252, y: 250, color: [1, 0.7, 0.4], intensity: 1.4 * (1 + stepFlicker(t, T, 8, 3, 0.05)), radius: 140, kind: 'point' });
 });
@@ -1282,15 +1278,11 @@ FRAME.push((r, t) => {
 
 - `seamSteps(t, T, hz)` snaps to a whole number of steps per loop and changes them half a step off the seam: the last
   frame and the first frame are in the same step. `Math.floor(t * hz)` puts a step change exactly on the seam.
-- Check with `record.mjs --check` (the seam verdict) and look at frames just before and after the seam.
-- Measured (far windows over a 6 s loop): the cascade version has every window dark from 5.75 s to 0.4 s;
-  `staggerOn` keeps 6–8 of 8 lit at every frame.
+- Check with `record.mjs --check` (the seam verdict) and look at frames just before and after the seam: a cascade
+  leaves every far window dark across it, `staggerOn` keeps 6–8 of 8 lit at every frame.
 
-More types to build from the same parts: growth / snow caps on tops (`capColumn` + `capZone`), cables and hanging
-lines (`cable`), cracks and roots (`roots`), lettering and plaques (`stampText`), gobo shadows through a lattice (a
-darkness map, `references/light.md`), banners, chains, dust trails, crowds (`markMass` on a far plate).
-Name a new type by the problem it solves, give it knobs and a seed, keep it a function of px position, and test it on
-the bench.
+A new type: name it by the problem it solves, give it knobs and a seed, keep it a function of px position, and test
+it on the bench (the kit's other brushes: §6).
 
 ### 8.30 Framing ink in two or three unlit tones
 
@@ -1303,14 +1295,14 @@ band: inside `env.frame`'s z every px is one colour and the detail is lost.
 ```js
 // ink: a post with a line wound round it, a coil, a slack line, a chain and a spray of leaves, in three unlit inks.
 // F = a framing layer at z .2, inside a bake stage: layerStack({ near: [{ name: 'fore', z: 0.2, parallax: 1.1 }] })
-const INKS = [0x0c0e19, 0x1b1e30, 0x2c3048];                // darkest, +1, +2: add all three to the palette
+const INKS = [0x0c0e19, 0x1b1e30, 0x2c3048];  // darkest, +1, +2: add all three to the palette
 F.brush({ z: 0.2, occ: 0 });
-inkPost(F, 40, 362, 22, 112, { inks: INKS, cap: 4, rope: 14, light: 1 });       // (x, y) = the middle of its foot
-inkCoil(F, 78, 334, 46, 24, { inks: INKS, round: 3 });                          // turns that step in and out
-inkRope(F, 51, 268, 190, 330, 4, { inks: INKS, sag: 16 });                      // its lay as slanted turns
-inkChain(F, 600, -2, 600, 120, { inks: INKS, link: 7, width: 5 });              // links face-on and edge-on by turns
+inkPost(F, 40, 362, 22, 112, { inks: INKS, cap: 4, rope: 14, light: 1 });  // (x, y) = the middle of its foot
+inkCoil(F, 78, 334, 46, 24, { inks: INKS, round: 3 });  // turns that step in and out
+inkRope(F, 51, 268, 190, 330, 4, { inks: INKS, sag: 16 });  // its lay as slanted turns
+inkChain(F, 600, -2, 600, 120, { inks: INKS, link: 7, width: 5 });  // links face-on and edge-on by turns
 inkLeaves(F, { x: 560, y: 30, rx: 70, ry: 34, inks: INKS, light: [0.6, -0.8] });
-inkForm(F, 0, 0, F.w, F.h, { inks: INKS, light: [0.6, -0.8] });                 // an inner form line; the outline px stay darkest
+inkForm(F, 0, 0, F.w, F.h, { inks: INKS, light: [0.6, -0.8] });  // an inner form line; the outline px stay darkest
 ```
 
 - Keep `env.rim` off the frame: `rim.plane` takes no foreground unless `fg` is given. Do not give it.
@@ -1377,8 +1369,7 @@ Starting numbers measured on frames in this style (640×360); verify with `scrip
 - **`weatherStains`** recolours everything non-emissive in its rect: limit it with `z` / `only`.
 - **Batch styles are sticky per field**: give every style all of z / occ / emis / emisGI / outline / shade.
 - **`windAt`** and `createParticles` are not periodic: in loops use `loopWind` / `loopParticles`. A lamp that
-  flickers over a big flat wall boils (~6 % of the frame changing every frame): ≤ ±5 % smooth, or ≤ ±10 % in a few
-  steps per second.
+  flickers over a big flat wall boils: §8.12.
 - **Sky layer z**: only z ≥ 0.97 (`SKY_SNAP_Z`) is sky, unlit and unfogged; a sky layer at 0.95 takes the fog colour (§8.9).
 - **Air through the snap**: a translucent or additive fx over a colour the palette has no mix for snaps to an
   unrelated hue (additive over a saturated sky: a checker of other colours). Add `veilTones` mixes, or draw opaque
@@ -1401,4 +1392,5 @@ Starting numbers measured on frames in this style (640×360); verify with `scrip
   seam: §8.29.
 - **One baked reflection for every depth** slides under the far planes; **lit ripples** vanish on dark water (§8.15).
 - **Thin occluders** (teeth, rungs, railings, glazing bars) make point-light streak fans that break into lone px:
-  bake them `occ 0`, keep rims and big parts occluding (`style.md` §3).
+  bake them `occ 0` (lying over a solid: that solid's occ, `light.md` §22), keep rims and big parts occluding
+  (`style.md` §3).

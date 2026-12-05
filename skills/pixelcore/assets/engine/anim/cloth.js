@@ -48,7 +48,9 @@ export function createWaveCloth(o) {
 
 /**
  * @typedef {Object} WaveOptions
- * @property {number} [amp]      fold depth px at the free edge (default 0.12 × the cloth's length)
+ * @property {number} [amp]      fold depth px at the free edge (default 0.12 × the cloth's length; pin 'top': 0.12 × h,
+ *                               which is flat on a cloth far wider than tall, since the folds' tone follows
+ *                               amp × waves / w: give amp 0.1–0.15 × w)
  * @property {number} [waves]    waves along the cloth (default 1.3; 0.6 lazy, 2.5 a strong wind)
  * @property {number} [diag]     waves across it (slants the folds; default 0.25)
  * @property {number} [sag]      pin 'left': how far the free end droops, share of h (default 0.1; 0.6 almost no wind)

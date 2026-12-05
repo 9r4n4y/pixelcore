@@ -2,8 +2,9 @@
 // @ts-check
 // record — deterministic, frame-stepped video capture of a pixelcore page (no wall clock involved).
 // Per output frame: <hook>.time(from + i/fps) (or <hook>.step(60/fps)) then a settled <hook>.capture(view).
-// Frames are PNGs at the internal resolution; ffmpeg (if present) encodes H.264 yuv420p MP4 and/or GIF with an
-// integer nearest-neighbour upscale so pixels stay square. Without ffmpeg the PNG sequence is the output.
+// Frames are PNGs at the internal resolution; ffmpeg (if present) encodes an H.264 MP4 and/or a GIF with an integer
+// nearest-neighbour upscale so pixels stay square (the automatic one is even: 4:2:0 colour then stays on whole art
+// px). Without ffmpeg the PNG sequence is the output.
 // See --help.
 
 import fs from 'node:fs';
@@ -13,15 +14,17 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, num, parseSize, runMain, UsageError, fmtBytes } from './lib/cli.mjs';
-import { openPx, withParams, parseExtra, pageParams, H, contractInfo, sibling, ensureDirFor, pageProblems, loadTimeline } from './lib/px.mjs';
+import { openPx, withParams, parseExtra, pageParams, H, contractInfo, sibling, ensureDirFor, pageProblems, loadTimeline, projectKind, printGate } from './lib/px.mjs';
 import { DEFAULT_HOOK, BASE_NOTE } from './harness.mjs';
 import { decodePNG } from './lib/png.mjs';
 import { makeSheet } from './refkit.mjs';
 import { upscaleWithin, cellFor } from './lib/frame.mjs';
 import { saveImage, createImage, crop as cropImage } from './lib/image.mjs';
-import { findTool, missingNote } from './lib/ffmpeg.mjs';
+import { findTool, missingNote, autoUpscale, chromaNote, mp4Args, gifDelays, PIX_FMTS } from './lib/ffmpeg.mjs';
 import { encodePNG } from './lib/png.mjs';
-import { registeredDiff, estimateShift, tileCoverage, deadText, seamDelta, pairLimit } from './lib/coverage.mjs';
+import { MOTION, registeredDiff, estimateShift, tileCoverage, deadText, seamDelta, pairLimit, tileChanges, cadenceTile, cadence, faintMovers, travelTracker, markTracker } from './lib/coverage.mjs';
+import { lookLine } from './lib/routes.mjs';
+import { shapeBox } from './lib/region.mjs';
 import { camExpr, camOf, actorsExpr } from './lib/cam.mjs';
 import { massMotion, figureClip, clipLine } from './lib/measure.mjs';
 import { depthZ, bandsFromLayers, bandsFromDepth, bandMap } from './look.mjs';
@@ -50,10 +53,18 @@ const HELP = `record — deterministic frame-stepped capture -> MP4 (H.264) / GI
                      Needs createApp with audio (e.g. audio: { manifest: {} })
   --hud              keep the HUD / UI (drawUi). The default adds nohud=1: a UI screen, a menu demo or a game with a
                      HUD needs --hud
-  --upscale <n|auto> integer nearest-neighbour upscale for the video (default auto: the smallest n that brings the
-                     SHORTER side to 720 px or more); --scale is the same option
-  --size <WxH>       output video size: largest integer upscale that fits, letterboxed to exactly WxH
-  --gif [file]       also write a GIF (default <out>.gif); palette from the clip, no dithering
+  --upscale <n|auto> integer nearest-neighbour upscale for the video; --scale is the same option. Default auto: the
+                     smallest n that brings the SHORTER side to 720 px or more, made EVEN (360 -> x2, 270 -> x4,
+                     180 -> x4), never past 1920 px on the longer side. An MP4 in yuv420p stores one colour sample per
+                     2x2 output px: an odd factor (x1, x3) smears 1 px colour detail, and record prints a WARNING.
+                     A file at the art's own size is the GIF or the PNG frames; the MP4 is the even upscale
+  --pix-fmt <f>      the MP4's pixel format: yuv420p (default; plays everywhere) or yuv444p (full colour per px at
+                     any factor, a few % larger; some players and platforms do not decode H.264 4:4:4)
+  --size <WxH>       output video size: largest integer upscale that fits, letterboxed to exactly WxH (an odd
+                     factor warns as above)
+  --gif [file]       also write a GIF (default <out>.gif); palette from the clip, no dithering. A GIF delay is a whole
+                     number of hundredths of a second: at 20, 25 or 50 fps every frame lasts the same; at 30 fps they
+                     last 3 and 4 cs in turn, and record says so in one line
   --gif-upscale <n>  the GIF's own integer upscale (default: the largest n that keeps the GIF's LONGER side <= 640 px, at
                      least 1; --upscale does not change it). GIFs grow fast: x2 of a busy 640x360 6 s loop is ~5-10 MB
   --crop <x,y,w,h>   cut every frame to this rect (internal px) before the MP4 / GIF / sheet / motion map: a character
@@ -80,6 +91,33 @@ const HELP = `record — deterministic frame-stepped capture -> MP4 (H.264) / GI
                      per actor box and state (state().<name>.state), the colour distance of head, body and legs to what
                      is behind them, and the share of samples in which a part is lost
                      The camera is read as { x, y }, a plain number (x) or [x, y]; one that cannot be read is a WARNING
+                     THE MOTION MEASURES (a still camera; written to the facts file as look: [{ id, ok, measure }],
+                     which round.mjs reads):
+                       cadence      a part that moves in held steps at a steady rate (3 tiles or more that change
+                                    only on its steps, something in it jumping 2 px or more a step): CADENCE OK when
+                                    every hold is the same number of frames; a CADENCE WARNING with the holds
+                                    (4, 4, 3, 4) and the even step counts when holds of up to 5 frames differ; longer
+                                    holds that differ by one frame are a note. A body that creeps 1 px at a time is
+                                    not a held step. Not judged on a --game clip (a game runs at 60 ticks a second,
+                                    the clip samples it)
+                       reads-at-1x  FAINT MOVER: an actor box (boxes()) that stays in place and whose change nowhere
+                                    reaches 2 px across, or is all edges that go 1 px (a 1 px breath of a shaded
+                                    body changes two rows of px and is faint; so is a shade that shifts inside a
+                                    still outline); or a mover plan.json lists (one-frame scenes) in whose box no
+                                    px change at all. The line "movers - n mover(s) move 2 px or more: …" names
+                                    every box that passed, how many of its changed px show the travel and where
+                                    (a few px: one small part, the rest of the body may be faint). Only what
+                                    boxes() and plan.json name is measured: "movers UNVERIFIED - …" says what
+                                    was not (boxes() returns no row; a figure of plan.json has no row of its
+                                    name), is no pass, and is written to the facts as unverified: [{ id, why }].
+                                    The look row is written for a FAINT MOVER, and for a pass only when a row of
+                                    boxes() travels and nothing is unverified (movers of the plan alone leave
+                                    the item open). With a moving camera the line is "movers - not measured"
+                       whole-px     on a --crop / --box clip of a character: a small one-colour mark that shows 3 or
+                                    more silhouettes while it stays in place
+                     On a --crop / --box clip and for a character deliverable the STILL MASS line is not printed:
+                     the thirds of a figure crop are not scene masses. Its checks are the figure lines, the marks
+                     and the SEAM verdict
   --game             a PLAYED clip or a panned shot, not a loop: --motion without the SEAM verdict (a run through a
                      level never returns to its first frame), with the camera taken out as above. --no-seam on a
                      --motion run does the same
@@ -89,9 +127,13 @@ const HELP = `record — deterministic frame-stepped capture -> MP4 (H.264) / GI
   --every <n>        contact sheet: every n-th frame (default: ~24 frames spread over the clip)
   --twice            capture the clip twice (fresh page each) and compare every frame byte-for-byte (and the WAV)
   --check            a fast loop check, no video: frames at 1x into a temp folder, the motion map and seam, and one
-                     extra frame at t = from + seconds compared with t = from (a loop's t 0 must equal t T). No
-                     mp4 / gif / sheet. Prints a SEAM verdict (OK / CHECK / FAIL, with the likely causes); exit 1 on
-                     FAIL. Use it while working; record the deliverable once at the end
+                     extra frame at t = from + seconds compared with t = from (a loop's t 0 must equal t T, so
+                     --seconds is the loop length T or a whole number of loops; a page that states another
+                     loop length gets a "--check LOOP LENGTH" line). No mp4 / gif / sheet. Prints a SEAM verdict (OK / CHECK / FAIL, with the likely causes); exit 1 on
+                     FAIL; and the motion measures of --motion (cadence, faint movers, marks; a mover that no row of
+                     boxes() names is a "movers UNVERIFIED" line, never a pass). Flicker and boil are
+                     not judged here: read them on the motion map and in the round's motion rows.
+                     Use it while working; record the deliverable once at the end
   --view <v>         renderer view (default final)
   --hold             freeze requestAnimationFrame before page scripts run (the app never renders on its own)
   --viewport <WxH>   browser viewport (default 960x540)
@@ -102,6 +144,8 @@ ffmpeg is looked for on PATH, then in /opt/homebrew/bin, /usr/local/bin, /opt/lo
 (PX_FFMPEG=/full/path/to/ffmpeg overrides). Without it (or with PX_NO_FFMPEG=1) the PNG sequence is written to
 <out>.frames/ and record says where it looked.
 Relative URLs resolve against ${BASE_NOTE}.
+With a budget clock (round.mjs --start) the first line says whether this capture is a SAFETY COPY or the FINAL
+CAPTURE (not with --check or --dry-estimate). DECISIONS.md in the current folder names the deliverable.
 URL params added: paused=1 nohud=1 (not with --hud) mute=1 t=<from> seed=<n> audiotrace=1 (with --audio).
 Sidecars carry the FULL output name, so clip.mp4 and clip.gif never overwrite each other's:
 <out>.json (facts + sha1 of every frame), <out>.sheet.png; a directory output gets record.json + sheet.png inside.
@@ -117,7 +161,8 @@ const FF = () => findTool('ffmpeg').path || 'ffmpeg';
 const FFPROBE = () => findTool('ffprobe').path || 'ffprobe';
 
 /**
- * Pick the integer upscale and padded output size.
+ * Pick the integer upscale and padded output size. An explicit --upscale or --size is taken as given; the automatic
+ * factor is even whenever one fits (lib/ffmpeg.mjs autoUpscale).
  * @param {number} w @param {number} h internal size
  * @param {{ upscale?: string | number, size?: [number, number] | null }} o
  * @returns {{ n: number, outW: number, outH: number }}
@@ -129,11 +174,11 @@ export function videoGeometry(w, h, o) {
     [outW, outH] = o.size;
   } else {
     // auto: the smallest n that brings the SHORTER side to 720 px (1280 x 720 for a 16:9 frame, 720 x 1280 upright),
-    // never past 1920 px on the longer side
-    n = o.upscale === undefined || o.upscale === 'auto' ? Math.max(1, Math.min(Math.ceil(720 / Math.min(w, h)), Math.floor(1920 / Math.max(w, h)))) : Math.max(1, Math.round(Number(o.upscale)));
+    // never past 1920 px on the longer side, even when an even factor fits
+    n = o.upscale === undefined || o.upscale === 'auto' ? autoUpscale(w, h) : Math.max(1, Math.round(Number(o.upscale)));
     outW = w * n; outH = h * n;
   }
-  // yuv420p needs even dimensions
+  // 4:2:0 needs even dimensions
   outW += outW & 1; outH += outH & 1;
   return { n, outW, outH };
 }
@@ -223,8 +268,10 @@ async function captureClip(url, o) {
       }
     }
     /** --check: one more frame at the end time, compared with frame 0 */
-    let endHash = null;
+    let endHash = null, pageLoop = null;
     if (o.checkEnd && mode === 'time') {
+      // the loop length the page states (state().loop, from the scene's inspect()): named when the check fails on another length
+      pageLoop = await page.eval(`(() => { try { const s = ${h}.state ? ${h}.state() : null; return s && typeof s.loop === 'number' ? s.loop : null } catch (e) { return null } })()`).catch(() => null);
       const tEnd = +(o.from + o.count / o.fps).toFixed(6);
       const url = await page.eval(`(${h}.time(${tEnd}), ${h}.capture(${view}, 1))`, { timeout: 60000 });
       endHash = crypto.createHash('sha1').update(Buffer.from(String(url).slice(String(url).indexOf(',') + 1), 'base64')).digest('hex');
@@ -235,7 +282,7 @@ async function captureClip(url, o) {
     if (o.audio) audio = mode === 'time' ? await renderTrace(page, h, o.from, o.count / o.fps, o.wavOut, true)
       : await renderTrace(page, h, tick0 / 60, o.count / o.fps, o.wavOut, false);
     const errors = pageProblems(page, 'record');
-    return { hashes, size: /** @type {[number, number]} */ (size), mode, errors, ms: Date.now() - t0, gpu: page.gpu, audio, endHash, box, cams, camWhy, actors, depth, layers };
+    return { hashes, size: /** @type {[number, number]} */ (size), mode, errors, ms: Date.now() - t0, gpu: page.gpu, audio, endHash, pageLoop, box, cams, camWhy, actors, depth, layers };
   } finally {
     await page.close();
   }
@@ -302,6 +349,19 @@ export function cropFrames(dir, count, r) {
     const f = path.join(dir, `f_${String(i).padStart(5, '0')}.png`);
     fs.writeFileSync(f, encodePNG(cropImage(decodePNG(fs.readFileSync(f)), r[0], r[1], r[2], r[3])));
   }
+}
+
+/**
+ * Why a --check can fail on a page that is an exact loop: the clip is not a whole number of the page's own loops.
+ * @param {number} seconds the clip's length @param {any} loop the loop length the page states (state().loop, seconds)
+ * @returns {string} what to print, '' when the page states no loop or the clip holds whole loops
+ */
+export function loopLengthHint(seconds, loop) {
+  const T = Number(loop);
+  if (loop === null || loop === undefined || !(T > 0) || !(seconds > 0)) return '';
+  const n = seconds / T;
+  if (n >= 1 - 1e-6 && Math.abs(n - Math.round(n)) < 1e-6) return '';
+  return `the page states a loop of ${+T.toFixed(3)} s (state().loop) and this clip is ${+seconds.toFixed(3)} s, which is not a whole number of loops: that alone makes t = T differ from t = 0. Run the check with --seconds ${+T.toFixed(3)} before looking for another cause`;
 }
 
 /**
@@ -416,14 +476,10 @@ export function muxAudio(mp4, wav) {
 /**
  * Encode an MP4 from a PNG sequence.
  * @param {string} dir @param {number} fps @param {string} out @param {{ n: number, outW: number, outH: number }} g @param {number} crf
+ * @param {string} [pixFmt] yuv420p (default) or yuv444p
  */
-export function encodeMp4(dir, fps, out, g, crf) {
-  const vf = `scale=iw*${g.n}:ih*${g.n}:flags=neighbor,pad=${g.outW}:${g.outH}:(ow-iw)/2:(oh-ih)/2:black,` +
-    'scale=out_color_matrix=bt709:out_range=tv:flags=neighbor,format=yuv420p';
-  const args = ['-y', '-hide_banner', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(dir, 'f_%05d.png'),
-    '-vf', vf, '-c:v', 'libx264', '-preset', 'slow', '-crf', String(crf), '-pix_fmt', 'yuv420p',
-    '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', out];
-  const r = spawnSync(FF(), args, { encoding: 'utf8' });
+export function encodeMp4(dir, fps, out, g, crf, pixFmt = 'yuv420p') {
+  const r = spawnSync(FF(), mp4Args(dir, fps, out, g, crf, pixFmt), { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`ffmpeg (mp4) failed: ${(r.stderr || '').trim().split('\n').slice(-3).join(' | ')}`);
 }
 
@@ -444,9 +500,12 @@ export function encodeGif(dir, fps, out, n) {
  * (lib/coverage.mjs registeredDiff): with `cams` from the page's camera per frame; without one and `estimate`, from
  * the shift that explains most of each frame pair.
  * @param {string} dir PNG frames f_00000.png … @param {number} count
- * @param {{ cams?: ({ x: number, y: number } | null)[] | null, estimate?: boolean }} [o]
+ * @param {{ cams?: ({ x: number, y: number } | null)[] | null, estimate?: boolean, each?: ((img: any, i: number) => void) | null, steps?: boolean }} [o]
+ *   each: called once with every decoded frame, in order (the measures that follow shapes over the clip); steps: also
+ *   return, per frame step, which tiles changed (lib/coverage.mjs tileChanges; the cadence measure, a still camera)
  * @returns {{ img: any, mean: number, max: number, seam: number, counts: Uint32Array, camera: 'still' | 'page' | 'estimated',
- *   movedFrames: number, cover: ReturnType<typeof tileCoverage>, seamCam: 'same' | 'wrapped', cuts: number, heat: Uint32Array }} camera:
+ *   movedFrames: number, cover: ReturnType<typeof tileCoverage>, seamCam: 'same' | 'wrapped', cuts: number, heat: Uint32Array,
+ *   steps: Uint8Array[], tile: number, cols: number, rows: number }} camera:
  *   where the camera offsets came from; movedFrames: frame steps in which the camera moved; cover: the screen tiles
  *   with any change; seamCam 'wrapped': the camera jumped back at the seam (a panning loop) and the seam was
  *   registered as one more step of the pan; cuts: frame steps whose camera jump was too large to take out; heat: the
@@ -456,6 +515,9 @@ export function motionMap(dir, count, o = {}) {
   const load = (/** @type {number} */ i) => decodePNG(fs.readFileSync(path.join(dir, `f_${String(i).padStart(5, '0')}.png`)));
   const first = load(0), W = first.width, Hh = first.height, N = W * Hh;
   const heat = new Uint32Array(N);
+  const tile = cadenceTile(W, Hh), cols = Math.ceil(W / tile), rows = Math.ceil(Hh / tile);
+  /** @type {Uint8Array[]} */ const steps = [];
+  if (o.each) o.each(first, 0);
   const cams = o.cams && o.cams.length >= count && o.cams.some((c) => c) ? o.cams : null;
   let camera = /** @type {'still' | 'page' | 'estimated'} */ ('still'), movedFrames = 0;
   /** the camera move between two frames, in whole px @returns {[number, number]} */
@@ -480,6 +542,8 @@ export function motionMap(dir, count, o = {}) {
   const counts = new Uint32Array(Math.max(0, count - 1));
   for (let i = 1; i < count; i++) {
     const cur = load(i), n = diff(i - 1, i, prev, cur, heat);
+    if (o.each) o.each(cur, i);
+    if (o.steps) steps.push(tileChanges(prev, cur, tile, new Uint8Array(cols * rows)));
     counts[i - 1] = n;
     sum += n; if (n > max) max = n; prev = cur;
   }
@@ -503,7 +567,112 @@ export function motionMap(dir, count, o = {}) {
     img.data[p + 1] = Math.round(255 * Math.max(0, Math.min(1, t * 2 - 0.6)));
     img.data[p + 2] = Math.round(255 * (t < 0.25 ? 1 - t * 2 : Math.max(0, t * 2 - 1.4)));
   }
-  return { img, mean: count > 1 ? sum / (count - 1) : 0, max, seam, counts, camera, movedFrames, cover: tileCoverage(heat, W, Hh), seamCam, cuts, heat };
+  return { img, mean: count > 1 ? sum / (count - 1) : 0, max, seam, counts, camera, movedFrames, cover: tileCoverage(heat, W, Hh), seamCam, cuts, heat, steps, tile, cols, rows };
+}
+
+/**
+ * The named movers of a clip, as rows for faintMovers: every actor box the page reported (the union of its box over
+ * the samples, and how far the box itself travelled), and every mover plan.json lists when the scene is one frame
+ * (the box of its shape, `declared`).
+ * @param {{ boxes: any[] }[]} samples the actors of the sampled frames (view px) @param {number} W @param {number} H the clip's frame
+ * @param {{ cut?: number[] | null, plan?: any }} [o] cut: the crop the frames were cut to (x, y, w, h); plan: plan.json
+ * @returns {{ name: string, rect: number[], moved: number, declared?: boolean }[]}
+ */
+export function clipMovers(samples, W, H, o = {}) {
+  const ox = o.cut ? o.cut[0] : 0, oy = o.cut ? o.cut[1] : 0;
+  /** @type {Map<string, { x0: number, y0: number, x1: number, y1: number, ax: number, bx: number, ay: number, by: number, aw: number, bw: number, ah: number, bh: number }>} */ const by = new Map();
+  for (const s of samples || []) for (const b of s.boxes || []) {
+    if (!b || !b.name || !(b.w > 0 && b.h > 0)) continue;
+    const x = (b.vx ?? b.x) - ox, y = (b.vy ?? b.y) - oy, u = by.get(String(b.name));
+    if (!u) by.set(String(b.name), { x0: x, y0: y, x1: x + b.w, y1: y + b.h, ax: x, bx: x, ay: y, by: y, aw: b.w, bw: b.w, ah: b.h, bh: b.h });
+    else { u.x0 = Math.min(u.x0, x); u.y0 = Math.min(u.y0, y); u.x1 = Math.max(u.x1, x + b.w); u.y1 = Math.max(u.y1, y + b.h); u.ax = Math.min(u.ax, x); u.bx = Math.max(u.bx, x); u.ay = Math.min(u.ay, y); u.by = Math.max(u.by, y); u.aw = Math.min(u.aw, b.w); u.bw = Math.max(u.bw, b.w); u.ah = Math.min(u.ah, b.h); u.bh = Math.max(u.bh, b.h); }
+  }
+  /** @type {{ name: string, rect: number[], moved: number, declared?: boolean }[]} */ const rows = [];
+  for (const [name, u] of by) rows.push({ name, rect: [u.x0, u.y0, u.x1 - u.x0, u.y1 - u.y0], moved: Math.max(u.bx - u.ax, u.by - u.ay, u.bw - u.aw, u.bh - u.ah) });
+  const plan = o.plan, size = plan && Array.isArray(plan.size) ? plan.size : null, scene = plan && Array.isArray(plan.scene) ? plan.scene : size;
+  const oneFrame = !!plan && (!size || !scene || (scene[0] / size[0] < 1.01 && scene[1] / size[1] < 1.01));
+  if (oneFrame && !o.cut && Array.isArray(plan.motion) && Array.isArray(plan.shapes)) for (const m of plan.motion) {
+    // a compiled plan keeps the outline under `shape`; a brief has it on the row itself
+    const sh = m && plan.shapes.find((/** @type {any} */ x) => x && x.id === m.shape), bx = sh ? shapeBox(sh.shape && typeof sh.shape === 'object' ? sh.shape : sh) : null;
+    if (!bx || rows.some((r) => r.name === `plan mover ${m.shape}`)) continue;
+    rows.push({ name: `plan mover ${m.shape}`, rect: [bx[0] * W, bx[1] * H, bx[2] * W, bx[3] * H], moved: 0, declared: true });
+  }
+  return rows;
+}
+
+/**
+ * The mover check of a clip in lines: the verdict over the named movers, and what NO measure looked at. Only a row
+ * of boxes() is measured for its travel (a mover of plan.json only for any change in its box), so a page whose
+ * boxes() returns no row, a figure the plan lists that has no row of its name and a box too busy to follow each get
+ * a line that says so: UNVERIFIED is not a pass, and the page can close it by naming the mover. A moving camera is a
+ * limit of the measure itself: said, not listed as unverified.
+ * @param {{ camera: 'still' | 'page' | 'estimated', rows: { name: string, moved: number, declared?: boolean, travel?: number | null, at?: number[], part?: number }[],
+ *   fm: ReturnType<typeof faintMovers> | null, plan?: any, names?: string[], cut?: boolean, still?: boolean }} o camera: motionMap's;
+ *   rows: clipMovers' rows with travelTracker's travel, at and part; fm: faintMovers over them (null when the camera moved);
+ *   names: every name boxes() returned in the clip; cut: the frames are cropped (the plan's figures are not asked for);
+ *   still: the deliverable is a still (nothing has to move: only a verdict over boxes that DO change is said)
+ * @returns {{ lines: string[], unverified: string[], figures: string[], row: boolean }} lines: as printed; unverified:
+ *   the reasons alone; figures: the figures of the plan that have no row of their name (a round holds reads-at-1x open
+ *   for them); row: the verdict is a row of the look list (reads-at-1x). A FAINT MOVER always is. A pass is one only when a row
+ *   of boxes() was seen to travel and nothing is unverified: movers of the plan alone, or a figure without its row,
+ *   leave the item open
+ */
+export function moverLines(o) {
+  const T = MOTION.travel, rows = o.rows || [], fm = o.fm;
+  /** @type {string[]} */ const lines = [], unverified = [];
+  if (o.still && !(fm && fm.judged)) return { lines, unverified, figures: [], row: false };
+  if (o.camera !== 'still' || !fm) {
+    lines.push(`record: movers - not measured: the camera moves in this clip, and a mover's travel is read at a still camera only (does each person, animal and moving prop move ${T} px or more? Watch each at 1x)`);
+  } else if (fm.judged) {
+    if (!fm.ok) lines.push(`record: WARNING: ${ruleLine('reads-at-1x', fm.measure)}`);
+    else {
+      const how = fm.rows.map((r, i) => (r.verdict !== 'travels' ? '' : rows[i].declared ? r.name
+        : r.moved >= T ? `${r.name} (its box goes ${Math.round(r.moved)} px)` : rows[i].at ? `${r.name} (${rows[i].part ?? 1} of its ${r.px} changed px show it, first at ${rows[i].at.join(',')})` : r.name)).filter(Boolean);
+      lines.push(`record: movers - ${fm.measure}: ${how.slice(0, 6).join(', ')}${how.length > 6 ? ` and ${how.length - 6} more` : ''}`);
+    }
+    const blind = fm.rows.filter((r, i) => r.verdict === 'travels' && !rows[i].declared && r.moved < T && r.travel === null).map((r) => r.name);
+    if (blind.length) unverified.push(`${blind.slice(0, 4).join(', ')}${blind.length > 4 ? ` and ${blind.length - 4} more` : ''}: the box shows too many states to follow its edges, so only the px across were read (a change ${T} px across passes, a 1 px breath of a shaded body among them). Watch it at 1x, or give the mover a tighter box`);
+  } else if (rows.length) {
+    lines.push(`record: movers - no px change in the ${rows.length} named box(es) (${rows.slice(0, 6).map((r) => r.name).join(', ')}${rows.length > 6 ? ', …' : ''}): taken for still things, not judged`);
+  }
+  // what boxes() does not name: no row at all, or a figure of the plan without a row of its name
+  const have = new Set(o.names || rows.filter((r) => !r.declared).map((r) => r.name));
+  const lost = o.cut || !o.plan || !Array.isArray(o.plan.shapes) ? [] : o.plan.shapes.filter((/** @type {any} */ sh) => sh && sh.figure === true && sh.id && !have.has(String(sh.id))).map((/** @type {any} */ sh) => String(sh.id));
+  const figs = lost.length ? `${lost.slice(0, 6).join(', ')}${lost.length > 6 ? ` and ${lost.length - 6} more` : ''}` : '';
+  if (o.camera !== 'still' || !fm) { /* nothing was measured for any row: said above */ } else if (!rows.some((r) => !r.declared)) {
+    unverified.push(`boxes() returns no row, so no person, animal or prop was measured as a mover (does each move ${T} px or more?)${figs ? `; plan.json lists the figure(s) ${figs}` : ''}. A scene that has one returns a row for it from the scene's boxes() ({ name, x, y, w, h } in view px); a scene without any needs nothing`);
+  } else if (figs) {
+    unverified.push(`plan.json lists the figure(s) ${figs} and boxes() has no row of that name: nothing measured whether ${lost.length > 1 ? 'they move' : 'it moves'} ${T} px or more. Return a row named as the plan's shape for each`);
+  }
+  for (const u of unverified) lines.push(`record: movers UNVERIFIED - ${u}`);
+  const row = !!fm && o.camera === 'still' && fm.judged > 0 && (!fm.ok || (!unverified.length && fm.rows.some((r, i) => r.verdict === 'travels' && !rows[i].declared)));
+  return { lines, unverified, figures: unverified.length && o.camera === 'still' && fm ? lost : [], row };
+}
+
+/**
+ * Which checks a clip gets, from what it shows: the SCENE checks (large masses that must move, movers that must
+ * read, held steps) belong to a whole frame of a scene; a figure crop and a character sheet get the figure's (its
+ * marks), never the scene's mass verdict.
+ * @param {{ cut: boolean, box: boolean, kind: string | null, game?: boolean }} o cut: the frames are cropped (--crop,
+ *   --box); box: the crop follows an actor box; kind: the deliverable DECISIONS.md names, null without one; game: a
+ *   played clip (--game)
+ * @returns {{ masses: boolean, cadence: boolean, movers: boolean, marks: boolean }}
+ */
+export function clipChecks(o) {
+  const scene = o.kind !== 'character' && o.kind !== 'ui';
+  return { masses: !o.cut && o.kind !== 'character', cadence: scene && !o.game, movers: scene,
+    marks: o.cut && (o.kind === 'character' || (o.kind === null && o.box)) };
+}
+
+/** The plan of the project folder (plan.json, else ref/plan.json), or null. @param {string} cwd */
+function readPlan(cwd) {
+  for (const f of ['plan.json', path.join('ref', 'plan.json')]) { try { return JSON.parse(fs.readFileSync(path.join(cwd, f), 'utf8')); } catch { /* next */ } }
+  return null;
+}
+
+/** A broken look rule in one line (lib/routes.mjs lookLine), whatever the look table holds. @param {string} id @param {string} measure */
+function ruleLine(id, measure) {
+  try { return lookLine(id, measure); } catch { return `${id} — ${measure}`; }
 }
 
 /** @param {string} file */
@@ -516,7 +685,7 @@ function probeVideo(file) {
 
 async function main() {
   const { pos, opt } = parseArgs(process.argv.slice(2), { bools: ['twice', 'hud', 'hold', 'quiet', 'motion', 'audio', 'check', 'dry-estimate', 'game', 'seam'], optional: ['gif', 'sheet'],
-    known: ['crop', 'box', 'box-margin', 'loudness', 'out', 'seconds', 'frames-count', 'fps', 'from', 'mode', 'upscale', 'scale', 'size', 'crf', 'frames', 'every', 'view', 'viewport', 'extra', 'params', 'env', 'hook', 'gpu', 'seed', 'gif-upscale', 'input'] });
+    known: ['crop', 'box', 'box-margin', 'loudness', 'out', 'seconds', 'frames-count', 'fps', 'from', 'mode', 'upscale', 'scale', 'size', 'crf', 'frames', 'every', 'view', 'viewport', 'extra', 'params', 'env', 'hook', 'gpu', 'seed', 'gif-upscale', 'input', 'pix-fmt'] });
   if (opt.scale !== undefined && opt.upscale === undefined) opt.upscale = opt.scale;      // the same word shot.mjs uses
   if (opt.check) { opt.motion = true; opt.sheet = false; }
   if (opt.game && opt.check) throw new UsageError('--check is the loop check (it judges the seam); --game is for a played clip: pick one');
@@ -545,6 +714,8 @@ async function main() {
   const size = opt.size ? parseSize(opt.size) : null;
   const viewport = opt.viewport ? parseSize(opt.viewport, 'viewport') : [960, 540];
   const crf = Math.round(num(opt.crf, 'crf', 16));
+  const pixFmt = opt['pix-fmt'] === undefined ? 'yuv420p' : String(opt['pix-fmt']);
+  if (!PIX_FMTS.includes(pixFmt)) throw new UsageError(`--pix-fmt must be ${PIX_FMTS.join(' or ')} (got ${pixFmt})`);
   const hook = opt.hook || DEFAULT_HOOK;
   const ff = !opt.check && kind !== 'dir' && hasFfmpeg();
   const keepFrames = !!opt.frames || (!opt.check && (kind === 'dir' || !ff));
@@ -558,6 +729,10 @@ async function main() {
   const base = { hook, viewport, gpu: opt.gpu, hold: !!opt.hold, mode, fps, from, count, view: opt.view || 'final', progress: !opt.quiet && process.stdout.isTTY,
     estimate: !opt.quiet, twice: !!opt.twice, timeline, audio: !!opt.audio, wavOut, checkEnd: !!opt.check,
     box: opt.box ? String(opt.box) : null, dry: !!opt['dry-estimate'], trackCam: !!opt.motion };
+  // a capture says first what it is on the budget clock (a working check or an estimate is no capture)
+  if (!opt.check && !base.dry) printGate('record');
+  /** the deliverable DECISIONS.md names (null: no DECISIONS.md here): which checks apply to this clip */
+  const projKind = projectKind();
 
   if (base.dry) {
     const d = await captureClip(full, { ...base, dir: fs.mkdtempSync(path.join(os.tmpdir(), 'pixelcore-dry-')), audio: false, wavOut: null });
@@ -664,10 +839,13 @@ async function main() {
   if (ff) {
     if (kind === 'mp4') {
       ensureDirFor(out);
-      encodeMp4(dir, fps, out, g, crf);
+      const smear = chromaNote(g.n, pixFmt);
+      if (smear) console.log(`record: WARNING ${smear}`);
+      else if (pixFmt === 'yuv444p') console.log('record: note: yuv444p keeps the colour of every px (H.264 High 4:4:4); some players and platforms do not decode it');
+      encodeMp4(dir, fps, out, g, crf, pixFmt);
       if (clip.audio?.file) muxAudio(out, clip.audio.file);
       const p = probeVideo(out);
-      facts.outputs.mp4 = { file: out, bytes: fs.statSync(out).size, width: g.outW, height: g.outH, upscale: g.n, probe: p };
+      facts.outputs.mp4 = { file: out, bytes: fs.statSync(out).size, width: g.outW, height: g.outH, upscale: g.n, pixFmt, chromaSmear: !!smear, probe: p };
       console.log(`record: mp4 -> ${out} (${g.outW}x${g.outH}, x${g.n} nearest, ${fmtBytes(facts.outputs.mp4.bytes)}${p ? `, ${p.codec_name} ${p.pix_fmt}, ${p.nb_read_frames} frames` : ''}${clip.audio?.file ? ', with AAC sound' : ''})`);
     }
     const gifOut = kind === 'gif' ? out : opt.gif ? (opt.gif === true ? sibling(out, '', 'gif') : path.resolve(opt.gif)) : null;
@@ -676,8 +854,10 @@ async function main() {
         : upscaleWithin(w, h);
       ensureDirFor(gifOut);
       encodeGif(dir, fps, gifOut, n);
-      facts.outputs.gif = { file: gifOut, bytes: fs.statSync(gifOut).size, upscale: n };
+      const gd = gifDelays(fps);
+      facts.outputs.gif = { file: gifOut, bytes: fs.statSync(gifOut).size, upscale: n, delaysCs: gd.delays };
       console.log(`record: gif -> ${gifOut} (x${n}, ${fmtBytes(facts.outputs.gif.bytes)})`);
+      if (!gd.even) console.log(`record: note: ${gd.text}`);
     }
   }
   if (keepFrames) { facts.outputs.frames = dir; console.log(`record: ${count} PNG frames -> ${dir}`); }
@@ -695,7 +875,17 @@ async function main() {
   }
   if (opt.motion) {
     const reported = (clip.cams || []).some((/** @type {any} */ c) => c);
-    const m = motionMap(dir, count, { cams: reported ? clip.cams : null, estimate: !reported });
+    // which checks this clip gets: a whole scene frame, or a figure crop / character sheet
+    const checks = clipChecks({ cut: !!cut, box: !!base.box, kind: projKind, game: !!opt.game });
+    const marks = checks.marks ? markTracker(w, h) : null;
+    // the named movers, and how far the content of each box that stays in place goes (lib/coverage.mjs travelTracker)
+    // a still is not asked for movers: its plan is left out (it may list motion for a later loop), its boxes are read
+    const plan = checks.movers && projKind !== 'still' ? readPlan(process.cwd()) : null;
+    /** @type {(ReturnType<typeof clipMovers>[number] & { travel?: number | null, at?: number[], part?: number })[]} */
+    const movers = checks.movers ? clipMovers(clip.actors || [], w, h, { cut, plan }) : [];
+    const followed = movers.filter((r) => !r.declared && r.moved < MOTION.travel), travel = followed.length ? travelTracker(w, h, followed.map((r) => r.rect)) : null;
+    const each = marks || travel ? (/** @type {any} */ img) => { if (marks) marks.add(img); if (travel) travel.add(img); } : null;
+    const m = motionMap(dir, count, { cams: reported ? clip.cams : null, estimate: !reported, steps: checks.cadence, each });
     const mf = kind === 'dir' ? path.join(out, 'motion.png') : `${out}.motion.png`;
     ensureDirFor(mf);
     saveImage(mf, m.img);
@@ -713,9 +903,46 @@ async function main() {
     const planesOk = m.camera === 'still' && !cut && clip.depth && clip.depth.width === w && clip.depth.height === h;
     const dz = planesOk ? depthZ(clip.depth) : null, bands = dz ? (Array.isArray(clip.layers) && clip.layers.length ? bandsFromLayers(clip.layers) : bandsFromDepth(dz)) : null;
     const mass = massMotion(m.heat, w, h, dz && bands ? { band: bandMap(dz, bands), bandNames: bands.map((b) => b.name) } : {});
-    facts.motion.masses = mass.masses; facts.motion.massBy = dz ? 'planes' : 'thirds';
-    console.log(`record: motion by area ${mass.pxShare.toFixed(1)} % of px ever change; ${dz ? 'planes' : 'thirds of the frame'} over 8 % of it: ${mass.masses.map((x) => `${x.name} ${x.moved.toFixed(1)} %${x.verdict === 'moves' ? '' : x.verdict === 'static' ? ' STATIC' : ' barely moves'}`).join(', ') || 'none'}`);
-    if (mass.text) console.log(`record: STILL MASS - ${mass.text}`);
+    // the masses of a SCENE: a figure crop and a character sheet have none (a standing figure on a plain ground is
+    // meant to be mostly still), so their thirds are measured but not judged
+    const judgeMasses = checks.masses;
+    facts.motion.masses = judgeMasses ? mass.masses : []; facts.motion.massBy = !judgeMasses ? 'none' : dz ? 'planes' : 'thirds';
+    const byArea = `record: motion by area ${mass.pxShare.toFixed(1)} % of px ever change`;
+    if (judgeMasses) {
+      console.log(`${byArea}; ${dz ? 'planes' : 'thirds of the frame'} over 8 % of it: ${mass.masses.map((x) => `${x.name} ${x.moved.toFixed(1)} %${x.verdict === 'moves' ? '' : x.verdict === 'static' ? ' STATIC' : ' barely moves'}`).join(', ') || 'none'}`);
+      if (mass.text) console.log(`record: STILL MASS - ${mass.text}`);
+    } else console.log(`${byArea} (${cut ? 'a crop' : 'a character sheet'}: its thirds are not scene masses and are not judged; the figure lines${checks.marks ? ', the marks' : ''} and the SEAM verdict are this clip's checks)`);
+    // the measured items of the look list this clip can show (a still camera): written to the facts as `look`
+    /** @type {{ id: string, ok: boolean, measure: string }[]} */ const look = [];
+    if (m.camera === 'still' && checks.cadence && m.steps.length) {
+      const cd = cadence(m.steps, { cols: m.cols, rows: m.rows, tile: m.tile, frames: count });
+      look.push({ id: 'cadence', ok: cd.ok, measure: cd.measure });
+      facts.motion.cadence = { tile: m.tile, regions: cd.regions.slice(0, 8) };
+      if (!cd.ok) console.log(`record: CADENCE - WARNING: ${ruleLine('cadence', cd.measure)}`);
+      else if (cd.regions.length) console.log(`record: CADENCE ${cd.slight ? 'note' : 'OK'} - ${cd.measure}`);
+    }
+    if (checks.movers) {
+      const still = m.camera === 'still';
+      if (still && travel) travel.result().forEach((t, i) => { followed[i].travel = t.travel; if (t.at) { followed[i].at = t.at; followed[i].part = t.part; } });
+      const fm = still ? faintMovers(m.heat, w, h, movers) : null;
+      if (fm && movers.length) facts.motion.movers = fm.rows;
+      /** @type {Set<string>} */ const names = new Set();
+      for (const a of clip.actors || []) for (const b of a.boxes || []) if (b && b.name) names.add(String(b.name));
+      const said = moverLines({ camera: m.camera, rows: movers, fm, plan, names: [...names], cut: !!cut, still: projKind === 'still' });
+      // a pass is a look row only when a row of boxes() travels and nothing is unverified (moverLines)
+      if (fm && said.row) look.push({ id: 'reads-at-1x', ok: fm.ok, measure: fm.measure });
+      for (const l of said.lines) console.log(l);
+      if (said.unverified.length) facts.unverified = said.unverified.map((why) => ({ id: 'reads-at-1x', why, ...(said.figures.length ? { figures: said.figures } : {}) }));
+    }
+    if (marks) {
+      const mk = marks.result();
+      if (mk.marks.length) {
+        look.push({ id: 'whole-px', ok: mk.ok, measure: mk.measure });
+        facts.motion.marks = mk.marks.slice(0, 8);
+        console.log(mk.ok ? `record: marks - ${mk.measure}` : `record: WARNING: ${ruleLine('whole-px', mk.measure)}`);
+      }
+    }
+    if (look.length) facts.look = look;
     // the camera: said when the page reports one that cannot be read, or none while the frames scroll
     for (const why of clip.camWhy || []) console.log(`record: WARNING the camera could not be read: state().cam is ${why}. Taken: { x, y }, a plain number (x) or [x, y]. ${m.camera === 'estimated' ? 'The camera move was estimated from the frames instead.' : 'The clip was compared as a still camera.'}`);
     if (!reported && !(clip.camWhy || []).length && m.camera === 'estimated') console.log('record: WARNING the page reports no camera (state().cam) and the frames scroll: the move is estimated from the frames; return cam from the scene\'s inspect() for an exact map');
@@ -734,7 +961,9 @@ async function main() {
     if (clip.endHash) {
       const same = clip.endHash === clip.hashes[0];
       facts.check = { endFrameEqualsFirst: same };
+      const hint = same ? '' : loopLengthHint(count / fps, clip.pageLoop);
       console.log(`record: --check t=${(from + count / fps).toFixed(3)} ${same ? 'is byte-identical to' : 'DIFFERS from'} t=${from.toFixed(3)}${same ? '' : ' (a loop: something is not a whole number of cycles per T)'}`);
+      if (hint) { facts.check.pageLoop = Number(clip.pageLoop); console.log(`record: --check LOOP LENGTH - ${hint}`); }
       if (!same && code === 0) code = 1;
     } else console.log('record: --check compares the end frame in time mode only');
   }

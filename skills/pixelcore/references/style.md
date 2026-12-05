@@ -42,7 +42,7 @@ where they teach something: take the rule, not the subject. Px numbers are as at
 | rule | number to aim for | check |
 |---|---|---|
 | one art pixel = one internal px, shown at an integer scale | the output is a whole multiple of the internal size (e.g. 480×270 → ×4 = 1920×1080) | `shot.mjs --scale 2` |
-| no lone pixels on surfaces (points of light excepted, §3) | isolated px ≤ 2.5 % of the frame (good frames 1.4–2.1 %) | `look.mjs`, `--maps` |
+| no lone pixels on surfaces (points of light excepted, §3) | isolated px under 1 % of the frame in every round (the lone-px look item, §16); `look.mjs` alone flags from 2.5 % | the round's lone px number; `look.mjs --maps` |
 | marks are ≥ 2 px; 1 px lines only when connected | — | 3–4× crops |
 | every big mass a lit form; material at 2–3 scales | facets on every big mass in the normal view; no surface one flat tone over about a ninth of the short side | `--view normal,light`, crops |
 | three value planes | dark plane (luma < 0.135) ≤ 40 %; framing ink darker than the scene | `look.mjs` planeDark, frameVsScene |
@@ -59,12 +59,10 @@ where they teach something: take the rule, not the subject. Px numbers are as at
 
 ## 2. Pixel grid: internal resolution and scale
 
-- **The internal resolution is the art.** It is a design decision made once per work, from the deliverable's aspect
-  and the smallest thing that must read: `references/translate.md` (Choosing the frame) has the rule (shorter side ≥
-  the thing's pixel floor ÷ its share of the frame, then the smallest size that shows at a whole-number scale on the
-  target). `new-project.mjs <dir> --size WxH` takes any size and aspect; `formats.md` §2 lists the presets. The
-  renderer shows the frame at the largest whole-number scale that fits, letterboxed. Never resample an art pixel by a
-  fraction, never mix pixel sizes (a scaled-up sprite next to native art is the commonest tell of fake pixel art).
+- **The internal resolution is the art**, decided once per work (`references/translate.md` §4; presets:
+  `formats.md` §2). The renderer shows the frame at the largest whole-number scale that fits, letterboxed. Never
+  resample an art pixel by a fraction, never mix pixel sizes (a scaled-up sprite next to native art is the
+  commonest tell of fake pixel art).
 - **Fewer px is more style, more px is more to keep consistent.** At half the short side each art px reads twice as
   large at the same output size, and a 1 px move is twice the share of a figure: a 2 px bob on an 18 px figure is
   already a hop. If a key detail needs more px than the frame gives it, change the framing or the frame; never draw
@@ -97,8 +95,9 @@ broad tone). So:
   `look.mjs isolated`: a starfield adds about its star count / frame px, so say so instead of removing them.
   Layers baked with `finish: true` join lone px and 1 px slivers into their neighbours and give thin marks flat normals.
 - **Thin parts do not occlude point lights.** The occlusion march through teeth, rungs, railings and chains draws fine
-  streak fans that break into lone px: bake thin parts with `occ: 0`, keep rims and big parts occluding, and use
-  `lights: { shadow: 2, soak: 40 }` (measured: 3.6 % → 2.3 % isolated px). Flat shading (`shade: 'flat'`) on small
+  streak fans that break into lone px: bake thin parts with `occ: 0` (over a solid: that solid's occ, `light.md` §22), keep rims and big parts occluding,
+  and use
+  `lights: { shadow: 2, soak: 40 }`. Flat shading (`shade: 'flat'`) on small
   rotating parts.
 - **Outlines are selective.** World art has no outline: edges come from value and depth steps. Actors get a 1 px dark
   outline only where they separate from the background. Rings drawn round every clump read as cracked mud.
@@ -109,13 +108,14 @@ broad tone). So:
 
 Every frame reads as three planes with gaps between them:
 
-1. **Framing ink** (z < 0.18, `env.frame`): one flat colour, the darkest in the palette, darker than the darkest room
-   it frames (a frame lighter than the scene reads as pale bars). `env.frame` flattens every px nearer than z 0.18,
-   so detail painted there never shows; a near layer that must show lit detail goes at z 0.18–0.28 (`light.md` §15).
-   No outline round it (no rim on the frame). Rope turns, caps and chain links inside the silhouette are two more
-   INK tones a step up, unlit, on a layer at z .2 (`inkRope`, `inkPost`, `inkChain` …: `scenes.md` §8.10).
-   Masses anchored in the world, denser at the scene's ends and corners, ≤ 5 % of the centre, never over the action. Not a constant-width strip: a picture-frame border is
-   the failure mode.
+1. **The near plane** (framing): two or three ink tones, or lit form, never one flat bar. Each near
+   shape by itself: one flat ink is a cut-out, beside a modelled mass too. What reads is turns, caps and links
+   INSIDE the silhouette, a step or two off the darkest ink (`inkRope`, `inkPost`, `inkChain` …, unlit, on a layer at z .2: `scenes.md` §8.30), or masses the key models
+   at z 0.18–0.28 (`light.md` §15). `env.frame` flattens every px nearer than z 0.18 to one colour, so nothing
+   painted there shows: use it only for a deliberate silhouette. The darkest ink is darker than the darkest thing
+   it frames (a frame lighter than the scene reads as pale bars); no outline round it. It takes 10–20 % of the
+   frame with a broken edge, anchored in the world, denser at the scene's ends and corners, ≤ 5 % of the centre,
+   never over the action, never a constant-width strip.
 2. **The mid plane** (the play band, z 0.30–0.56): all detail, all contrast, all light pools.
 3. **The haze** (background bands): fewer, paler, closer tones per plane; no fine detail; a function of the layer px
    only (never of the screen — see `light.md` §5).
@@ -151,8 +151,8 @@ the frame when a lamp came on.
   0.07–0.12 with `sun.intensity` 1.4–1.6 → sun : shadow ≈ 1.7–2 : 1 on mid-tone albedo (ambient 0.25 / sun 1.15 gave a
   flat 1.2–1.4 : 1). Outdoors `ambient.near` 0.15–0.28, key ~1.0–1.2. Recipes per mood: `light.md` §4.
 - **Lit surfaces stop under the emitters.** Under lamps `litClamp` 0.42–0.70 keeps lit non-emissive px below the
-  palette's hot entries; otherwise lit walls snap to flame yellow and the accent is lost. Sunlit white or pale stone
-  needs 1–1.1 (below that it greys; `light.md` §14).
+  palette's hot entries (white under a warm lamp 0.6–0.8); otherwise lit walls snap to flame yellow and the accent
+  is lost. Sunlit white or pale stone needs 1–1.1 (below that it greys); both in one frame .7–.8 (`light.md` §14).
 - **Check it:** `shot.mjs index.html --out shots/a.png --view final,albedo,light`. Albedo = flat mid tones with
   material differences only; light = all the structure (pools, cast shadows, sky exposure) on its own.
 
@@ -161,13 +161,13 @@ The test still's light block (dusk: low cool fill, warm low key, fog and frame c
 ```js
 import { hexToLinear } from './engine/pixelcore.js';
 
-const makeEnv = () => ({                                                    // SKY, HAZE, INK: the palette in §6
+const makeEnv = () => ({  // SKY, HAZE, INK: the palette in §6
   palette: 'scene',
-  ambient: { near: [0.07, 0.07, 0.09], far: [0.30, 0.28, 0.34] },           // low fill …
-  sun: { dir: [0.6, 0.8], color: hexToLinear(0xffd2a8), intensity: 1.5,     // … strong key from the upper left
-    wrap: 0.5, cast: { floor: 0.22, floorFar: 0.5 } },                       // umbra is not black
+  ambient: { near: [0.07, 0.07, 0.09], far: [0.30, 0.28, 0.34] },  // low fill …
+  sun: { dir: [0.6, 0.8], color: hexToLinear(0xffd2a8), intensity: 1.5,  // … strong key from the upper left
+    wrap: 0.5, cast: { floor: 0.22, floorFar: 0.5 } },  // umbra is not black
   gi: { sky: [0.08, 0.08, 0.11], emissiveGain: 2 },
-  fog: { near: hexToLinear(SKY[3]), far: hexToLinear(HAZE), start: 0.6 },    // fog colours are palette colours
+  fog: { near: hexToLinear(SKY[3]), far: hexToLinear(HAZE), start: 0.6 },  // fog colours are palette colours
   bloom: { threshold: 0.9, intensity: 1.4, radius: 9, halo: 0.1 },
   grade: { dither: 0.03, ditherFar: 0 },
   frame: hexToLinear(INK), litClamp: 0.65, emissiveGain: 0.5,
@@ -196,12 +196,12 @@ The test still's palette (cool-violet darks → warm-cream lights for stone; eve
 ```js
 import { rampFrom, buildPalette, registerPalette, planeTones, Z } from './engine/pixelcore.js';
 
-const STONE = rampFrom([0x1b1626, 0x5e4652, 0xb08a78, 0xead2b4], 8);    // hue shifts along the ramp
-const SLATE = rampFrom([0x10141f, 0x2f3a52, 0x7d8ca6], 6);              // a second material, its own hue band
-const SKY = rampFrom([0x262a4e, 0x6a5a86, 0xd89a86, 0xf6d2a2], 7);      // sky and fog colours are entries too
-const LAMP = rampFrom([0x6e2e18, 0xd8743a, 0xffcf86, 0xfff4e0], 5);     // the emitter's own ramp, up to near-white
+const STONE = rampFrom([0x1b1626, 0x5e4652, 0xb08a78, 0xead2b4], 8);  // hue shifts along the ramp
+const SLATE = rampFrom([0x10141f, 0x2f3a52, 0x7d8ca6], 6);  // a second material, its own hue band
+const SKY = rampFrom([0x262a4e, 0x6a5a86, 0xd89a86, 0xf6d2a2], 7);  // sky and fog colours are entries too
+const LAMP = rampFrom([0x6e2e18, 0xd8743a, 0xffcf86, 0xfff4e0], 5);  // the emitter's own ramp, up to near-white
 const STONE_LIT = rampFrom([0x3a2228, 0x7d4942, 0xae6958, 0xd37c5b, 0xf2a874], 7); // stone under the lamp: measured (§7)
-const INK = 0x0a0a12;                                                   // framing ink, darker than every step 0
+const INK = 0x0a0a12;  // framing ink, darker than every step 0
 const HAZE = SKY[4];
 const FAR = planeTones(SLATE, Z.BG3, HAZE, 2, { from: 0.3, to: 0.9 });  // 2 tones for the farthest plane
 const MID = planeTones(SLATE, Z.BG2, HAZE, 3, { from: 0.2, to: 0.8 });  // 3 tones for the next one
@@ -214,11 +214,11 @@ Painting by whole steps (masonry whose joints the light draws, tone drift by pat
 import { rampAt, createStepper, createMasonry, patchStep } from './engine/pixelcore.js';
 
 const step = createStepper([STONE, SLATE, STONE_LIT]); // step(c, ±n): n whole steps along whichever ramp holds c
-const BODY = 3;                                        // the unlit mid step; the light lifts it, the paint never does
+const BODY = 3;  // the unlit mid step; the light lifts it, the paint never does
 const wall = createMasonry({ courses: [8, 7, 9], joint: 18, seed: 5 });
-function paintWall(pb, x, y, z) {                      // pb: a baked layer (PixelBuf)
+function paintWall(pb, x, y, z) {  // pb: a baked layer (PixelBuf)
   const c = wall.at(x, y);
-  pb.brush({ z: c.joint ? z + 3 / 255 : z });         // mortar 3 depth bytes deeper: relief from depth, not paint
+  pb.brush({ z: c.joint ? z + 3 / 255 : z });  // mortar 3 depth bytes deeper: relief from depth, not paint
   pb.put(x, y, c.joint ? rampAt(STONE, BODY - 1) : rampAt(STONE, BODY + patchStep(c.cx, c.cy, 5)));
 }
 ```
@@ -238,13 +238,12 @@ not only what the paint looks like.
 
   ```sh
   node $S/scripts/shot.mjs index.html --out shots/a.png --view final,prelut
-  node $S/scripts/refkit.mjs crop shots/a_prelut.png shots/lit.png 320 200 160 95   # the lit area, x y w h
-  node $S/scripts/refkit.mjs palette shots/lit.png --n 10                          # its colours, dark → light
+  node $S/scripts/refkit.mjs crop shots/a_prelut.png shots/lit.png 320 200 160 95  # the lit area, x y w h
+  node $S/scripts/refkit.mjs palette shots/lit.png --n 10  # its colours, dark → light
   ```
 
-  In the test still a grey-pink ring sat round the door light until the measured `STONE_LIT` ramp went in; after that
-  the pool stepped through stone hues. Re-measure after changing the albedo: dropping the wall body one step (`BODY` 2)
-  brought the ring back, because the new lit values fell between ramps again.
+  Without the mix ramp a ring of another hue sits round the light. Re-measure after changing the albedo: one body
+  step off, and the lit values fall between ramps again.
 - **Sky, fog, glow and plane tones are palette entries.** A cool sky top snapped to the water ramp's blue-green; plane
   tones left out of the palette merge into neighbouring ramps (`buildPalette({ ramps: [..., FAR, MID] })`).
 - **Adding a ramp moves other areas.** New entries are candidates for every px: after each palette change re-shoot the
@@ -263,9 +262,9 @@ not only what the paint looks like.
 
   const PAL = getPalette('scene');
   const okL = (c) => hexToOklab(c)[0];
-  console.log(PAL.length, 'colours');                                                     // 39
+  console.log(PAL.length, 'colours');  // 39
   console.log(STONE.slice(1).map((c, i) => (okL(c) - okL(STONE[i])).toFixed(3)).join(' ')); // 0.090 … 0.104
-  console.log(nearestPaletteColor(PAL, 0x7e8696).toString(16));   // where a colour you will light with lands
+  console.log(nearestPaletteColor(PAL, 0x7e8696).toString(16));  // where a colour you will light with lands
   ```
 
   Keep the palette in its own module (no DOM, e.g. `palette.mjs`) so Node can import it, then snap the user's
@@ -274,7 +273,7 @@ not only what the paint looks like.
   ```sh
   node --input-type=module -e "import { getPalette } from './engine/pixelcore.js'; await import('./palette.mjs');
     console.log(JSON.stringify(getPalette('scene').map((c) => '#' + c.toString(16).padStart(6, '0'))))" > pal.json
-  node $S/scripts/refkit.mjs quantize ref.png shots/ref_snapped.png --palette pal.json   # prints mean ΔE
+  node $S/scripts/refkit.mjs quantize ref.png shots/ref_snapped.png --palette pal.json  # prints mean ΔE
   ```
 
   An engine render snapped to the test still's 39 colours used 19 of them at mean ΔE 4.6, and its warm greys turned
@@ -303,12 +302,12 @@ import { Plate, ridgeline, scallopLine, skyGradient, cloudField } from './engine
 
 const skyStage = { name: 'sky', paint(ctx) {
   const S = ctx.layers.sky.brush({ z: 1, occ: 0 });
-  skyGradient(S, 0, 0, S.w, S.h * 0.6, SKY.slice(0, 6), { seam: 4, warp: 6, seed: 2,       // top → horizon
-    glow: { x: 90, y: S.h * 0.5, r: 240, ry: 110, steps: 1.5 } });          // the sun is low on the left
+  skyGradient(S, 0, 0, S.w, S.h * 0.6, SKY.slice(0, 6), { seam: 4, warp: 6, seed: 2,  // top → horizon
+    glow: { x: 90, y: S.h * 0.5, r: 240, ry: 110, steps: 1.5 } });  // the sun is low on the left
   const P = new Plate(S.w, S.h);
   cloudField(P, { top: S.h * 0.12, bottom: S.h * 0.34, cover: 0.4, cell: [110, 20],
-    tones: { shade: 1, body: 2, lit: 3, rim: 4 }, light: [-1, 0.6], seed: 3 });   // light: toward the sun
-  P.flush(S, [SKY[1], SKY[2], SKY[4], SKY[5]]);                              // tone k → the k-th colour
+    tones: { shade: 1, body: 2, lit: 3, rim: 4 }, light: [-1, 0.6], seed: 3 });  // light: toward the sun
+  P.flush(S, [SKY[1], SKY[2], SKY[4], SKY[5]]);  // tone k → the k-th colour
 } };
 ```
 
@@ -339,7 +338,7 @@ The test still's two background planes (tone indices into a `Plate`, colours at 
 ```js
 const farStage = { name: 'far', paint(ctx) {
   const P = new Plate(ctx.layers.far.w, ctx.layers.far.h);
-  ridgeline(P, { base: 0.42, amp: 0.16, tone: 1, lit: 2, seed: 3 });         // one landform, lit flank = tone 2
+  ridgeline(P, { base: 0.42, amp: 0.16, tone: 1, lit: 2, seed: 3 });  // one landform, lit flank = tone 2
   P.flush(ctx.layers.far.brush({ z: Z.BG3, occ: 0 }), FAR);
 } };
 const midStage = { name: 'mid', paint(ctx) {
@@ -371,10 +370,10 @@ const midStage = { name: 'mid', paint(ctx) {
   if the cast light must move, keep a smooth swing within ±5 % or step it (a few levels per second, ≤ ±10 %).
 
 ```js
-function paintDoor(pb, x, y, w, h) {                     // y = the sill line, layer px
-  pb.brush({ z: Z.WALL - 0.01, occ: 0, emis: 200 });
+function paintDoor(pb, x, y, w, h) {  // y = the sill line, layer px
+  pb.brush({ z: Z.WALL - 0.01, occ: 0, emis: 110 });
   pb.rect(x, y - h, w, h, LAMP[2]);
-  pb.rect(x + 3, y - h + 3, w - 6, h - 3, LAMP[3]);       // the hot core one step up, inset
+  pb.rect(x + 3, y - h + 3, w - 6, h - 3, LAMP[3]);  // the hot core one step up, inset
   pb.brush({ emis: 0 });
 }
 // per frame, in render(r): the accent is also a light
@@ -383,19 +382,17 @@ const doorLight = (r, x, y) => r.addLight({ x, y, color: hexToLinear(LAMP[2]), i
 
 ## 11. Depth: layers, fog, value compression
 
-- **Depth is layers at distinct z** (the default bands, their bytes and parallax: `scenes.md` §2). Anything painted at
-  z ≥ 0.97 (`SKY_SNAP_Z`) is sky: unlit, unfogged, exact colours; below that a layer is lit and fogged. Layers closer
-  than 0.045 in nominal z merge into one scroll class; planes stacked inside the play band need ≥ 3 depth bytes between
-  them for depth-offset shadows.
-- **Atmospheric perspective by numbers.** Fog share ~24 / 48 / 70 % at BG1 / BG2 / BG3 (env.fog defaults; a hazy
-  daylight scene measured 26 / 59 / 79 %). Fog is applied behind the play plane only (`fog.start` 0.46–0.6).
+- **Depth is layers at distinct z** (the bands, their bytes and parallax: `scenes.md` §2; `framework.md` §6).
+  Anything painted at z ≥ 0.97 is sky: unlit, unfogged, exact colours. Planes stacked inside the play band need
+  ≥ 3 depth bytes between them for depth-offset shadows.
+- **Atmospheric perspective by numbers.** Fog share ~24 / 48 / 70 % at BG1 / BG2 / BG3 (env.fog defaults). Fog is
+  applied behind the play plane only (`fog.start` 0.46–0.6).
 - **Each plane farther = fewer tones, closer to the haze, smaller detail.** Far planes carry 2–4 tones ≥ 0.15 albedo
   luma apart (closer ones merge after fog + snap). `planeTones(ramp, z, haze, n)` picks them; use it OR heavy fog at
   full strength, not both (they add up). Shrink features with distance (`detail` < 1 in the backdrop generators).
 - **Planes are composed with the light openings**: far plane inside the opening, mid plane on its rim
   (`carveOpening`), framing ink at the edges.
-- **Parallax < 1 for every background layer**, even with a locked camera (parallax exactly 1 joins the play plane's
-  scroll class; placement with a fixed or a scrolling camera: `scenes.md` §3).
+- **Parallax < 1 for every background layer**, even with a locked camera (`scenes.md` §3).
 
 ## 12. Motion style
 
@@ -421,9 +418,9 @@ nothing):
 ```js
 import { makeStyle, wave } from './engine/pixelcore.js';
 
-const S_FLAME = makeStyle({ z: Z.PROP, occ: 0, emis: 220, emisGI: 170, outline: null, shade: 'flat' });
-const S_TIP = makeStyle({ z: Z.PROP, occ: 0, emis: 220, emisGI: 0, outline: null, shade: 'flat' });
-function drawFlame(r, x, y, T = 6) {                    // (x, y) = flame base, world px; T = loop length (s)
+const S_FLAME = makeStyle({ z: Z.PROP, occ: 0, emis: 120, emisGI: 170, outline: null, shade: 'flat' });
+const S_TIP = makeStyle({ z: Z.PROP, occ: 0, emis: 120, emisGI: 0, outline: null, shade: 'flat' });
+function drawFlame(r, x, y, T = 6) {  // (x, y) = flame base, world px; T = loop length (s)
   const tip = Math.max(0, Math.round(1 + wave(r.time, T, 7) + 0.6 * wave(r.time, T, 13, 0.3)));  // 0–2 px
   r.batch.style(S_FLAME); r.batch.rect(x - 1, y - 4, 3, 4, LAMP[2]);
   if (tip) { r.batch.style(S_TIP); r.batch.rect(x - 1, y - 4 - tip, 2, tip, LAMP[3]); }
@@ -478,19 +475,11 @@ subjects to repeat either.
 
 ## 14. From the user's prompt and references to style decisions
 
-Make these decisions, in this order, and write them down before painting (one short block in the project's notes):
-
-1. **Light story — one sentence.** Where light enters, what the one or two light colours are, what stays dark, what
-   moves. ("Cold overcast light from above a ravine; the wet rock walls catch it on every ledge; a single sodium lamp
-   on a footbridge lights the spray under it orange; the far end is lost in grey mist.") Choose OPEN (sky / background visible) or CLOSED (a back wall everywhere).
-2. **Format and grid.** Size from §2 by output (game, still, poster, loop) and by the smallest detail that must read.
-3. **Planes.** What is framing ink, what is the mid plane (the subject), what is haze — and how many background planes
-   (0–3).
-4. **Palette.** One ramp per material, sky / fog tones, the emitters' ramps, and the light × material mixes for the
-   big lit areas. From references: `refkit.mjs palette ref.png --n 32 --accents 4` (k-means in Oklab, grouped into
-   ramps); build ramps from those anchors with `rampFrom`, don't copy 32 loose colours.
-5. **Accents.** Name each emissive thing (1–5 per screen) and its colour.
-6. **Motion.** What moves, by how many px, at what period (loops: whole cycles of the loop length).
+The decisions and their order are the frame spec (SKILL.md, The frame spec; the pass that fills it:
+`references/translate.md` §3). Open it with a light story in one sentence: where light enters, its one or two
+colours, what stays dark, what moves, and whether the scene is OPEN (sky or background visible) or CLOSED (a back
+wall everywhere). From a reference, the palette is anchors, not loose colours: `refkit.mjs palette ref.png --n 32
+--accents 4` (k-means in Oklab, grouped into ramps), then `rampFrom` on those anchors.
 
 How brief words become numbers:
 
@@ -506,24 +495,15 @@ How brief words become numbers:
 | "loop", "GIF", "wallpaper" | locked camera, `env.loop`, every motion `f(t mod T)`; flicker stepped or tiny |
 | a named palette ("pastel", "earthy", "neon") | hue bands of the ramps and the emitters; value structure stays the style's |
 
-When the user gives references:
-
-- **Pixel art reference**: measure its grid (`refkit.mjs grid ref.png` → art px size and native resolution), reduce it
-  to native (`refkit.mjs downsample`), take its palette and value layout (`refkit.mjs stats`), and judge your frames
-  against it (`look.mjs shots/a.png --ref ref.png`). Compare at 1× and in 3–4× crops side by side in every look round (`process.md` §9).
-- **Photo, painting or concept art**: take value layout, light direction, hue families and composition — not texture or
-  detail. Downsample it to your internal size and `refkit.mjs quantize` it to your palette: what survives there is what
-  the style can carry.
-- **Several references disagree**: one wins per aspect (look, numbers, motion); judge against the closest one alone too.
-  `look.mjs` notes metrics whose references differ by more than 2×.
-- **Making references with an image generator**: see `references.md` (style-only inputs, numbers in the prompt, grid
-  snap).
+When the user gives references, each is the authority for what it was given for (`references/translate.md` §2) and
+is measured, never traced (`references.md` §2: grid, native size, palette, value layout). Downsample a photo or a
+painting to your internal size and `refkit.mjs quantize` it to your palette: what survives there is what the style
+can carry. Several references that disagree: one wins per aspect, and `look.mjs` notes metrics whose references
+differ by more than 2×.
 
 ## 15. Checklist before you show a frame
 
-One checklist is kept, grouped by family, each line naming the view or script that shows it: SKILL.md (Check the
-frame). The measurable list with thresholds is `checks.md` §1, and one operator at a time is `checks.md` §11. Before
-showing a frame, also read it against §13 (nothing from that list unless the brief asked for it) and §16.
+SKILL.md (Check the frame) and `checks.md` §1, §11; then read the frame against §13 and §16.
 
 ## 16. Common misses, and the fix for each
 
@@ -534,15 +514,13 @@ for them in every round sheet (`round.mjs`): the 4× crops of the busiest and th
 |---|---|---|---|
 | **tone patches as round blobs ("camouflage")** on a wall, a facade, a floor, a cliff | patches cut from a free noise threshold are round whatever the surface is made of; a lamp's bands then wobble round them | patches are unions of the surface's own units: `textureStep` (aligned to courses by default, `align: 'cols'` for vertical structure, `{ block: cell }` for blocks), `patchStep` stretched along courses, `blockNormal` per block; a coating breaks block by block (`blockBreak`); few, large, aligned patches | `light.md` §13, §9 here |
 | **a big flat plane**: a wall, cliff, hull or ground strip as one tone with marks painted on | flat normals, so the key lifts it evenly; a high sun and depth fog erase what relief there is | mask → `maskSurface` → three-scale silhouette → `reliefNormals` with `ledges` (lit tops, shade under lips) → `shadeNormals` under overhangs; domes, columns, pipes and boxes take `shapeNormals`; under a high sun `sun.face` below 1 and `fog.form` so far planes keep their form; check the `light` view alone | `light.md` §12, §16, noon recipe §4 |
-| **calm areas with nothing in them**: open sky, water, a plain far plane or a dark furniture front as flat bands or one fill | "calm" read as "empty"; a slow gradient spread into wide checker seams | 2–3 large soft shapes with narrow seams (`softField`), lines that follow the surface (`streakField`), distant silhouettes a step off the haze, moving light (`fx.shimmer`, `fx.caustic`), a few motes; dark areas keep black-on-black form (2–3 tones); judge with `look.mjs --calm` (`calmSteps` ≥ 3) | `scenes.md` §8.21–8.22, §4 here |
-| **crude figures**: capsule bodies with stick arms and no hands, one tone per part, a loaf for an animal; or a figure under the size guidance | the figure was hand-built from primitives because the rig looked long, or sized by eye | copy a body plan first: `createBiped` (stand, walk, work, sit, ride, kneel) or `createQuadruped` (stand, walk, sit, lie, curl), a work loop from `createKeyLoop`, `drawTiny` for 6–14 px figures; size from §1 (a game hero 24–32 px at 360; a scene's subject 11–18 % of H); check each with `figureCheck` at 1×; the round sheet crops the two tallest actor boxes at 4× | `characters.md` §0–§0.6, §1 |
-| **framing ink as round blobs**: ellipses or noise-threshold bubbles along an edge | a dark-plane number was chased with the quickest shape | shaped masses that catch light: `frameRock` (facets), `frameMember` (beams, posts), `frameRail`, `frameLeaves`, at z 0.2–0.26, anchored at the frame's corners and ends, out of the action band, 10–20 % of the frame, a break every tenth to sixth of the short side (`S.px(30)`–`S.px(60)`) | `scenes.md` §8.10 |
-| **a dead dark frame**: a band of near-black along the top or bottom with nothing in it, faint props lost in it | everything nearer than `env.frame`'s z is flattened to one value; a counter or lintel was put there | keep framing layers at z ≥ 0.2 so the key models them (or move the cut-off: `env.frame: { color, z }`); give the band members, a rim from the nearest light and 2–3 dark tones; declare it to `look.mjs --frame` | `light.md` §15, `scenes.md` §8.10 |
-| **an overlay instead of light**: a shaft as additive triangles in front of the actors, a glow as rings, a pool painted on | the engine light showed a hot core or discs, so it was replaced by drawing | a landing light (`addLight({ soft: true, aspect })`) for light from an opening; a soft beam (plume with `turn: 'axis'`) drawn behind the actors; area lights with their samples left out; panels baked as geometry (`stampPanel`) so the scene lights them | `light.md` §7, `scenes.md` §8.18, `formats.md` §7 |
-| **far planes washed to pale boxes in daylight**; a shaded band flattened to one value | fog tuned for dim scenes; normals turned away from the key to shade part of a band | the high-key daylight recipe (`fog.hue`, `fog.form`, each far plane its own hue a step off the haze); key shade with `castKeyShade` / `paintKeyShade`, which keeps relief inside the shade | `light.md` §4, §12, `scenes.md` §8.24 |
+| **calm areas with nothing in them**: open sky, water, a plain far plane or a dark front as flat bands or one fill | "calm" read as "empty"; a slow gradient spread into wide checker seams | 2–3 large soft shapes with narrow seams (`softField`), lines that follow the surface (`streakField`), distant silhouettes a step off the haze, moving light (`fx.shimmer`, `fx.caustic`); dark areas keep 2–3 tones; judge with `look.mjs --calm` (`calmSteps` ≥ 3) | `scenes.md` §8.21–8.22, §4 here |
+| **crude figures**: capsule bodies with stick arms and no hands, one tone per part, a loaf for an animal; or a figure under the size guidance | the figure was hand-built from primitives because the rig looked long, or sized by eye | copy a body plan first (`createBiped`, `createQuadruped`; a work loop from `createKeyLoop`; `drawTiny` for 6–14 px figures), size it from §2, check each with `figureCheck` at 1× | `characters.md` §0–§0.6, §1 |
+| **framing ink as round blobs, or as one flat bar**: bubbles along an edge; a band of near-black with nothing in it | a dark-plane number was chased with the quickest shape; everything nearer than `env.frame`'s z is flattened to one value | shaped masses that catch light (`frameRock`, `frameMember`, `frameRail`, `frameLeaves`) on layers at z 0.2–0.26, anchored at the frame's corners and ends, out of the action band, a break every tenth to sixth of the short side; or ink in two or three unlit tones (§4) | `scenes.md` §8.10, §8.30, `light.md` §15 |
+| **an overlay instead of light**: a shaft as additive triangles in front of the actors, a glow as rings, a pool painted on | the engine light showed a hot core or discs, so it was replaced by drawing | a landing light (`addLight({ soft: true, aspect })`) for light from an opening; a soft beam (plume with `turn: 'axis'`) behind the actors; panels baked as geometry (`stampPanel`) so the scene lights them | `light.md` §7, `scenes.md` §8.18, `formats.md` §7 |
+| **far planes washed to pale boxes in daylight**; a shaded band flattened to one value | fog tuned for dim scenes; normals turned away from the key to shade part of a band | the high-key daylight recipe (`fog.hue`, `fog.form`, each far plane its own hue a step off the haze); key shade with `castKeyShade` / `paintKeyShade` | `light.md` §4, §12, `scenes.md` §8.24 |
 | **a flash that boils the whole frame**; steam that turns to grey film | an intensity swing feeds the GI everywhere; a lit alpha volume darkens what it covers | a steady light plus a flash part with `gi: 0`; vapour `lit: true` with `absorb` .2–.4 | `light.md` §8, `scenes.md` §8.18 |
-| a big flat dark area (a lower third, a near wall) with no form | framing ink stretched over the content | ink only at the edges; anything the eye rests on gets 2–3 dark tones and its own rim light | §4, `checks.md` §2 (`dead8`) |
-| busy speckle in the detail plane (growth, rubble, crowds of small marks) | single px and 1 px marks everywhere | clusters ≥ 2 px with quiet gaps: `markMass`, `scallopLine`, `bladeFan`; `look.mjs --maps` shows the isolated px | §3, §9 |
+| **lone px over 1 % of the frame** (the lone-px look item: every round measures it, for every kind); busy speckle in the detail plane | single px and 1 px marks, a dithered pool, thin parts that occlude a lamp | clusters ≥ 2 px with quiet gaps (`markMass`, `scallopLine`, `bladeFan`) and connected lines; `lights.dither` .02 at most; thin parts `occ: 0`; `look.mjs --maps` shows the isolated px | §3, §8, §9 |
 | a veil or smoke over a saturated sky turning grey or mauve | the alpha mix of two far-apart hues lands on a grey the palette snaps to | `fx.style({ blend: 'mix' })` with `veilTones(…, 'mix')`; for engine shafts and fog, `airRamps` | `scenes.md` §8.18, `light.md` §14 |
 | a time change faked by one darkening rect | the baked sky and windows cannot change on their own | tone-index plates and `createToneClock` for the sky; `createEmitterSwitch` for windows that light one by one | `scenes.md` §8.23, `light.md` §17 |
 | a hard black cone behind a figure next to a lamp | the figure was drawn as a light blocker (`occ 255`) | figures stay `occ: 0` with `contactShadow` / `wallShadow`; `lights.shadowMin` lifts the floor of every cast shadow | `characters.md` §18, `light.md` §4 |
@@ -550,9 +528,9 @@ for them in every round sheet (`round.mjs`): the 4× crops of the busiest and th
 | **the key lamp vanishes** after one more fill light | more lights than the budget: the renderer fades the ones furthest from the view centre | `addLight({ important: true, name })` on the key; merge strings of small lamps into a few lights; the round prints how many were faded | `light.md` §2 |
 | **grey or violet rings and discs** round small lamps, lit windows and bright openings | glow added over a dark surface lands between ramps and snaps to a neutral grey | glow lands on the wall by default (`bloom.land`); if a disc remains: `halo 0`, radius 5–8, emissive 90–130, no neutral grey ramp in the palette | `light.md` §7, §10 |
 | **a fog band as one flat mid tone**; a moon chopped into pieces by trees and veil dither | fog faked with a flat veil; a disc left behind clutter at the same value | a shaped fog bank (`fogBank`), fog that changes in play through the env blend; haze painted into the disc, things in front as clean dark shapes 2+ steps off it | `scenes.md` §8.11, §8.9, `light.md` §17 |
-| **the same tree, rock or house again and again** | one recipe copied with a new x | per-instance knobs (`varySet`): height, lean, crown, gaps, a dead one; tall trees as lit masses (`treeTrunk`, `crownMass`); never two equal silhouettes in view | `scenes.md` §8.28 |
+| **the same thing again and again** | one recipe copied with a new x | per-instance knobs (`varySet`, `stampSet`): the outline's kind first, then size; never two equal silhouettes in view | `scenes.md` §8.28, `surfaces.md` §8 |
 | **a room from a photo flattened into frontal planes**; props as 1 px outlines and flat fills | no perspective stage; small props drawn as lines | the one-point stage (`createRoom`, `paintRoom`, props placed by `rowZ` / `rowK`); props ≥ 2 px thick with `shapeNormals`, a lit top edge and a contact shadow | `scenes.md` §8.27, `light.md` §16 |
 | **a non-human character on a human body**: an animal head on a biped, a machine or bird with human legs | the biped was the only body plan opened | pick the body from the table at the top of `characters.md` §0: `createPlan` for squat, stilt-legged, many-legged and mechanical bodies; an upright animal is `createBiped` + `drawHead` | `characters.md` §0, §0.7 |
 | **front and back views that are the side view squeezed narrow** | a turn that only scales width | real views from `pose.yaw` (front: both eyes and legs; back: no face); `turnaroundView` for the view set; `sheetEnv()` so no ghost shadow lands on the backdrop | `characters.md` §19 |
 | **a one-time event that resets at the loop seam** (lights all go out, then cascade on) | the event was keyed to the loop's start | a rolling relight (`staggerOn`), the event and its reverse inside the loop (`loopSpan`), or the reset hidden behind an occluder | `scenes.md` §8.29 |
-| **stopping with a third of the budget left, or idling to the 80 % mark** | the first version felt finished, the last rounds were reverts, or ideas ran out | every NEXT names a lever and the section to read; tag notes `[lever]`, `--done` a spent one; deliver early only when every lever is spent, and say so | `process.md` §1, §9.1 |
+| **stopping with a third of the budget left, or idling to the 80 % mark** | the first version felt finished, the last rounds were reverts, or ideas ran out | hand over only through `round.mjs --handover`: before the capture mark it is refused with what is open, and "it works" releases nothing. Work the first open item; a lever that does not apply is `--done <lever> --na "why"`; to stop early all the same, `--handover --early "why"` (the user's words when they asked for speed) | `process.md` §1, §9.1 |

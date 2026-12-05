@@ -18,6 +18,12 @@
 //                         returns stats-like info plus `cam`: the camera actually applied (or null)
 //   __px.capture(view = 'final', scale = 1) → data:URL PNG of the internal frame (settles first)
 //   __px.layers()         [{ name, z, parallax }]
+//   __px.lights()         the lights of the last frame, world px: [{ name, x, y, radius, kind, intensity, color }]
+//                         (renderer.frameLights()). A page that knows more replaces it after createApp: a row may
+//                         name its `layer` (a light in a far layer's own px) and carry `emis`, the emissive byte of
+//                         the lamp's body (round.mjs measures both)
+//   __px.env()            what the light environment in use sets of palette, litClamp, emissiveGain, lights, bloom
+//                         and grade (plain data), or null
 //   __px.state()          game state for debugging: { scene, tick, sceneTick, time, paused, cam, ...scene.inspect(app) }
 //                         (give the scene an inspect(app) member that returns plain data: hero x/y/vx, flags, score...)
 //   __px.boxes()          actor boxes from scene.boxes(app) ([{ name, x, y, w, h, role?, state? }] world px), each with
@@ -75,6 +81,8 @@ export function plainData(v, depth = 0, seen = new Set()) {
  * @property {(o: Record<string, any>) => Record<string, any>} set
  * @property {(view?: string, scale?: number) => any} capture
  * @property {() => Array<{ name: string, z: number, parallax: number | [number, number] }>} layers
+ * @property {() => Array<Record<string, any>>} lights
+ * @property {() => Record<string, any> | null} env
  * @property {() => Record<string, any>} state
  * @property {() => Array<{ name: string, x: number, y: number, w: number, h: number, vx: number, vy: number }>} boxes
  * @property {() => Array<Record<string, any>> | null} figures
@@ -190,6 +198,15 @@ export function installPageContract(app, o = {}) {
     },
     layers() {
       return app.layers.map((/** @type {any} */ l) => ({ name: l.name, z: l.z, parallax: l.parallax }));
+    },
+    lights() {
+      const r = app.renderer, rows = r && typeof r.frameLights === 'function' ? r.frameLights() : null;
+      return Array.isArray(rows) ? rows : [];
+    },
+    env() {
+      const e = app.renderer ? app.renderer.environment : null;
+      if (!e || typeof e !== 'object') return null;
+      return plainData({ palette: typeof e.palette === 'string' ? e.palette : null, litClamp: e.litClamp, emissiveGain: e.emissiveGain, lights: e.lights, bloom: e.bloom, grade: e.grade });
     },
     get input() { return app.input.script; },
     audio: {

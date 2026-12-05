@@ -7,6 +7,8 @@ import path from 'node:path';
 import { launch, DEFAULT_HOOK, HOLD_FRAMES } from '../harness.mjs';
 import { decodePNG } from './png.mjs';
 import { isNoResponse, busyMessage } from './busy.mjs';
+import { kindOf } from './kind.mjs';
+import { gateLine } from './clock.mjs';
 
 /**
  * Add / replace query parameters on a URL (absolute or relative); `null`/`undefined` values are skipped.
@@ -95,7 +97,7 @@ export async function openPx(url, o = {}) {
   const hook = o.hook || DEFAULT_HOOK;
   const page = await launch({
     width: o.width ?? 960, height: o.height ?? 540, gpu: o.gpu ?? process.env.PX_GPU ?? 'auto', hook, rafCheck: false,
-    print: o.print === undefined ? (l) => { if (/^\[(pageerror|netfail|console\.error|browser\.error)/.test(l)) console.error(l); } : o.print,
+    print: o.print === undefined ? (l) => { if (/^\[(pageerror|netfail|console\.error|browser\.error)/.test(l) || /^\[browser\.\w+\] WebGL: /.test(l)) console.error(l); } : o.print,
     quiet: o.quiet ?? true, ...(o.base ? { base: o.base } : {}), args: o.args ?? [],
   });
   try {
@@ -176,6 +178,42 @@ export function sibling(out, suffix, ext) {
 /** @param {string} file */
 export function ensureDirFor(file) { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); }
 
+/** A line Chrome writes for a GL error of the page's own context ("WebGL: INVALID_ENUM: enable: invalid capability"). */
+const GL_ERROR = /^WebGL: (INVALID_|OUT_OF_MEMORY|CONTEXT_LOST)/;
+
+/**
+ * What went wrong on a page while a script drove it: uncaught exceptions, console.error calls, failed requests and GL
+ * errors (the lines Chrome logs for the page's WebGL context; they need no debug flag in the page).
+ * @param {{ errors: any[], console: { type: string, text: string }[], failedRequests: any[] }} page
+ * @returns {{ consoleErrors: number, exceptions: number, failed: number, gl: number }}
+ */
+export function pageCounts(page) {
+  let consoleErrors = 0, gl = 0;
+  for (const c of page.console) {
+    if (c.type === 'error') consoleErrors++;
+    else if (String(c.type).startsWith('browser:') && GL_ERROR.test(String(c.text))) gl++;
+  }
+  return { consoleErrors, exceptions: page.errors.length, failed: page.failedRequests.length, gl };
+}
+
+/**
+ * Add the counts of one page to a running total (a run that opens several pages).
+ * @param {ReturnType<typeof pageCounts>} total @param {ReturnType<typeof pageCounts>} c
+ */
+export function addCounts(total, c) {
+  total.consoleErrors += c.consoleErrors; total.exceptions += c.exceptions; total.failed += c.failed; total.gl += c.gl;
+  return total;
+}
+
+/** "0 console errors, 0 exceptions, 0 failed requests, 0 GL errors". @param {ReturnType<typeof pageCounts>} c */
+export function countsLine(c) {
+  const n = (/** @type {number} */ v, /** @type {string} */ one) => `${v} ${one}${v === 1 ? '' : 's'}`;
+  return `${n(c.consoleErrors, 'console error')}, ${n(c.exceptions, 'exception')}, ${n(c.failed, 'failed request')}, ${n(c.gl, 'GL error')}`;
+}
+
+/** Is any count above zero? @param {ReturnType<typeof pageCounts>} c */
+export const anyProblem = (c) => c.consoleErrors + c.exceptions + c.failed + c.gl > 0;
+
 /**
  * Print a short summary of page problems; returns the number of uncaught errors.
  * @param {import('../harness.mjs').Page} page @param {string} name
@@ -184,4 +222,41 @@ export function pageProblems(page, name) {
   const errs = page.errors.length, cerr = page.console.filter((c) => c.type === 'error').length, fails = page.failedRequests.length;
   if (errs || cerr || fails) console.error(`${name}: page reported ${errs} uncaught exception(s), ${cerr} console error(s), ${fails} failed request(s)`);
   return errs;
+}
+
+// ---------------------------------------------------------------- the project a capture belongs to
+
+/**
+ * The deliverable kind DECISIONS.md of a project folder names ('still', 'loop', 'film', 'game', 'character', 'ui':
+ * lib/kind.mjs), or null when the folder has no DECISIONS.md.
+ * @param {string} [cwd] @returns {ReturnType<typeof kindOf> | null}
+ */
+export function projectKind(cwd = process.cwd()) {
+  let text;
+  try { text = fs.readFileSync(path.join(cwd, 'DECISIONS.md'), 'utf8'); } catch { return null; }
+  return kindOf({ decisions: text });
+}
+
+/** The folders of a project a hand-over file is written to. */
+export const DELIVERY_DIRS = Object.freeze(['out', 'deliver', 'dist']);
+
+/**
+ * Does an output path lie under out/, deliver/ or dist/ of the project folder?
+ * @param {string} out @param {string} [cwd]
+ */
+export function isDelivery(out, cwd = process.cwd()) {
+  const rel = path.relative(path.resolve(cwd), path.resolve(cwd, out)).split(path.sep);
+  return rel.length > 1 && DELIVERY_DIRS.includes(rel[0]);
+}
+
+/**
+ * Print the capture gate of a project with a budget clock as a tool's first line (lib/clock.mjs gateLine: SAFETY COPY
+ * before the capture mark, FINAL CAPTURE from it); nothing without a clock. Never changes an exit code.
+ * @param {string} tool "record", "shot", "build-single" @param {string} [cwd] @returns {string} the line printed, or ''
+ */
+export function printGate(tool, cwd = process.cwd()) {
+  let line = '';
+  try { line = gateLine(cwd, tool); } catch { line = ''; }
+  if (line) console.log(line);
+  return line;
 }

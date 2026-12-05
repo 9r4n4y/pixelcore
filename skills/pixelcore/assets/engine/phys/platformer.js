@@ -14,6 +14,18 @@
 //   world.update(dt); hero.update(dt, input);
 //   // draw from hero.body.x/y (integers) and hero.anim (state, vx, vy, facing, grounded…)
 //
+// hero.anim is valid from the moment the controller exists (and after place()): x, y are the body's feet, so a figure
+// can be placed from it before the first tick (figure.reset(hero.anim.x, hero.anim.y)).
+// AT A WALL: a grounded body that is held against something it cannot walk up does not push into it: its vx is 0 and
+// anim.state is 'idle' for as long as it stands there (not 'run' on one tick and 'idle' on the next).
+// THE WORLD'S ENDS: the camera rests on the world's end, so a body that walked up to the grid's outer wall would
+// have its figure cut by the frame. The controller keeps its body feel.END_MARGIN px (4) inside every CLOSED end of
+// the world (not where a side exit is open, not with { walls: false }): anim.x rests BODY_W / 2 + END_MARGIN px (8)
+// from the end, vx 0 and 'idle' as at any wall, and a figure up to 16 px wide is whole in the frame. A wider figure
+// raises END_MARGIN (half its drawn width less half the body's) or insets the walls for every body with
+// createTilemap(grid, { inset: px }) (phys/tilemap.js; the larger of the two holds); END_MARGIN 0 lets the body go
+// up to the wall. A body placed inside the margin walks out of it freely.
+//
 // Reads actions 'left' 'right' 'up' 'down' and `jumpAction` (default 'jump') from an Input (core/input.js) or
 // anything with the same down/pressed/buffered/consume/axisX/axisY methods (an autopilot: core/input.js
 // createVirtualInput). Abilities beyond this (dash, glide, attacks) belong to your game: copy this file and extend it.
@@ -76,9 +88,34 @@ export function createPlatformer(world, x, y, opts = {}) {
   let sliding = false, walling = false, wallSide = 0, wallTimer = 0, wallLock = 0, lockDir = 0;
   const onHitX = () => { pl.vx = 0; };
   const onHitY = (/** @type {number} */ dir) => { if (dir < 0 || pl.vy > 0) pl.vy = 0; };
+  /** Is the next px that way shut to the GROUNDED body: a wall, not a rise it walks up (the mover's own test)? @param {number} dir */
+  const shut = (dir) => {
+    for (let i = 0; i <= body.stepUp; i++) if (!body.collideAt(body.x + dir, body.y - i)) return false;
+    return true;
+  };
+  /**
+   * Whole px the body may still move toward the world's end on side `dir` before END_MARGIN holds it (≤ 0: held).
+   * Infinity where that end is open in the body's rows (a side exit, a map without outer walls) or the margin is 0.
+   * @param {number} dir -1 | 1
+   */
+  const endRoom = (dir) => {
+    const m = Math.round(F.END_MARGIN), tm = world.tilemap;
+    if (!(m > 0)) return Infinity;
+    if (dir < 0) return tm.rectSolid(-1, body.y, 1, body.h) ? body.x - m : Infinity;
+    return tm.rectSolid(tm.pxW, body.y, 1, body.h) ? tm.pxW - m - body.w - body.x : Infinity;
+  };
+  /** A sideways move as the world's ends allow it: it stops END_MARGIN px inside a closed end, like at a wall. @param {number} dx */
+  const endHeld = (dx) => {
+    if (dx === 0) return 0;
+    const dir = dx > 0 ? 1 : -1, room = endRoom(dir);
+    if (room === Infinity || Math.abs(body.rx + dx) < room + 0.5) return dx;
+    pl.vx = 0; body.rx = 0;
+    return room > 0 ? dir * room : 0;
+  };
 
+  // (x, y: the body's feet from the start, so a figure placed from the record before the first tick stands in the level)
   /** @type {PlatformerAnim} */
-  const anim = { state: 'idle', x: 0, y: 0, vx: 0, vy: 0, facing: 1, grounded: false, landTick: -1, jumpTick: -1, fall: 0, tick: 0, slope: 0,
+  const anim = { state: 'idle', x: body.x + body.w / 2, y: body.y + body.h, vx: 0, vy: 0, facing: 1, grounded: false, landTick: -1, jumpTick: -1, fall: 0, tick: 0, slope: 0,
     inWater: false, waterDepth: 0 };
   let wasWet = false, wetY = NaN, swimming = false, leaping = false;
 
@@ -95,8 +132,8 @@ export function createPlatformer(world, x, y, opts = {}) {
     get wallSliding() { return walling; },
     get swimming() { return swimming; },
 
-    /** Teleport (no velocity). @param {number} nx @param {number} ny */
-    place(nx, ny) { body.place(nx, ny); pl.vx = 0; pl.vy = 0; peakY = body.y; body.updateContacts(); },
+    /** Teleport (no velocity); the anim record follows at once. @param {number} nx @param {number} ny */
+    place(nx, ny) { body.place(nx, ny); pl.vx = 0; pl.vy = 0; peakY = body.y; body.updateContacts(); syncAnim(); },
 
     /**
      * One fixed tick.
@@ -178,6 +215,9 @@ export function createPlatformer(world, x, y, opts = {}) {
         else if (svx !== 0 && svx !== ix) pl.vx = approach(pl.vx, ix * F.RUN_MAX, (grounded ? F.RUN_TURN : F.RUN_ACCEL * k) * dt);
         else pl.vx = approach(pl.vx, ix * F.RUN_MAX, F.RUN_ACCEL * k * dt);
         if (ix !== 0) pl.facing = ix;
+        // held against a wall on the ground: no speed builds up in it. (Without this the speed grows for the ticks a
+        // sub-px move takes to add up to a whole px, is zeroed by the hit and grows again: vx and the state flicker.)
+        if (grounded && pl.vx !== 0 && (shut(pl.vx > 0 ? 1 : -1) || endRoom(pl.vx > 0 ? 1 : -1) <= 0)) { pl.vx = 0; body.rx = 0; }
         // with sliding on, a climbable rise steeper than SLIDE_ANGLE is a wall: stand flush at its foot (a rise the
         // mover cannot climb anyway, a real wall, is left to the mover)
         if (grounded && slideTan < Infinity && pl.vx !== 0) {
@@ -224,7 +264,7 @@ export function createPlatformer(world, x, y, opts = {}) {
 
       body.rising = pl.vy < 0;
       body.stickDown = pl.vy >= 0;
-      body.moveX(pl.vx * dt, onHitX, grounded ? 0 : F.LEDGE_POP, 0);
+      body.moveX(endHeld(pl.vx * dt), onHitX, grounded ? 0 : F.LEDGE_POP, 0);
       body.moveY(pl.vy * dt, onHitY, pl.vy < 0 ? F.CORNER_CORRECTION : 0, pl.vx > 20 ? 1 : pl.vx < -20 ? -1 : 0);
       body.updateContacts();
       finish(dt, false);
@@ -248,7 +288,7 @@ export function createPlatformer(world, x, y, opts = {}) {
     }
     body.rising = pl.vy < 0;
     body.stickDown = false;
-    body.moveX(pl.vx * dt, onHitX, 0, 0);
+    body.moveX(endHeld(pl.vx * dt), onHitX, 0, 0);
     body.moveY(pl.vy * dt, onHitY, 0, 0);
     body.updateContacts();
     finish(dt, false);
@@ -302,7 +342,16 @@ export function createPlatformer(world, x, y, opts = {}) {
     void dt;
   }
 
+  /** the record's place and contact, from the body as it stands (construction, place()) */
+  function syncAnim() {
+    anim.x = body.x + body.w / 2; anim.y = body.y + body.h;
+    anim.vx = pl.vx; anim.vy = pl.vy; anim.facing = pl.facing; anim.grounded = body.onGround;
+    anim.slope = body.onGround ? body.groundSlope : 0;
+    anim.inWater = body.inWater; anim.waterDepth = body.waterDepth;
+  }
+
   body.updateContacts();
   wasGrounded = body.onGround;
+  syncAnim();
   return pl;
 }

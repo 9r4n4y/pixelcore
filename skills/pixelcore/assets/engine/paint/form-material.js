@@ -13,7 +13,7 @@
 //               so far surfaces go calm instead of turning to noise
 //     wear      0..1 (or { amount, step, run, cluster }): small ragged marks in whole px, gathered in patches
 //     vary      0..1 how much whole cells differ in tone (0.3)
-//     emis      emission byte 0..255 · occ: what it casts (0 none · OCC_CAST a form · 255 a slab)
+//     emis      emission byte 0..255 · occ: what it casts (0 none · OCC_CAST a form · OCC_COVER a cover · 255 a slab)
 //     light     LightProps { receive, gloss, transl, reflect, unlit }: how the light operators treat it (written through
 //               the buffer's brush as `mat`; a material without `light` is plain matte)
 //     detail    0..1: the plane's own level of detail (a far plane passes its StackPlane.detail)
@@ -29,7 +29,7 @@
 
 import { hash2, valueNoise } from '../core/rng.js';
 import { scaleOf } from '../core/scale.js';
-import { OCC_CAST } from '../gfx/pixelbuf.js';
+import { OCC_CAST, OCC_COVER } from '../gfx/pixelbuf.js';
 import { createMasonry, createPlanks, createPanels, patchStep } from './pattern.js';
 import { clumpTone, strata, textureStep } from './noise.js';
 import { facetCell, FACET } from './cliff.js';
@@ -134,6 +134,11 @@ const TS_FAR = { big: 1, bigFreq: 0.016, mid: 0, small: 0, course: 10, run: 38, 
  *   'cells'    angular cut cells, a share of their borders cracked                       + cracks 0..1, shear
  *   'grain'    material texture at three scales (patches that follow courses, lumps, flecks)   + align, small
  *   'marks'    sparse 2 px flecks only                                                    + amount
+ *              (flecks are whole px: on a face seen square on they are counted on the surface; where the form
+ *              runs more than 1.5 units of u or v to the px, a pitched or receding plane, they are counted in the
+ *              buffer's own px instead, still 2 px wide, and thinned by how far the plane is foreshortened, so
+ *              the ground thins toward its horizon and is never left one tone; none where the plane's `detail`
+ *              falls under 0.67)
  *   'none'     nothing
  * @param {string} kind
  * @param {{ cell?: number | ArrayLike<number>, joint?: number, jitter?: number, seed?: number, step?: number, relief?: number,
@@ -298,9 +303,13 @@ export function patternOf(kind, o = {}) {
     case 'marks': {
       const amount = o.amount ?? 0.05;
       return (F, M) => {
-        if (F.du > 1.5 || F.dv > 1.5 || (M.detail ?? 1) < 0.67) return 0;
-        const x = Math.floor(F.u), y = Math.floor(F.v);
-        return hash2(x >> 1, y, seed + 581) < amount * (0.4 + 1.6 * valueNoise(x * 0.045, y * 0.045, seed + 582)) ? jstep : 0;
+        if ((M.detail ?? 1) < 0.67) return 0;
+        // a foreshortened face (a pitched or receding plane): a fleck 2 surface units wide would be under a px, so the
+        // flecks are counted in the buffer's px there (F.x, F.y: paintSurface sets them) and thinned by the stretch
+        const st = Math.max(F.du, F.dv), far = st > 1.5;
+        if (far && !(F.x === F.x && F.y === F.y)) return 0;
+        const x = Math.floor(far ? F.x : F.u), y = Math.floor(far ? F.y : F.v);
+        return hash2(x >> 1, y, seed + 581) < (far ? amount / st : amount) * (0.4 + 1.6 * valueNoise(x * 0.045, y * 0.045, seed + 582)) ? jstep : 0;
       };
     }
     default: throw new Error(`patternOf: unknown kind '${kind}' (courses, boards, panels, tiles, scales, weave, clumps, streaks, cells, grain, marks, none)`);
@@ -374,8 +383,9 @@ const WEAR_O = Object.freeze({});
 
 /**
  * A material from a PLAN entry (plain JSON): `{ ramp: name | [colours], body, pattern: { kind, cell, … }, wear, emis,
- * cast: 'none' | 'form' | 'slab', light: LightProps }`. A pattern's `cell` is a fraction of the frame's shorter side
- * (a number, or [along u, along v]).
+ * cast: 'none' | 'form' | 'cover' | 'slab', light: LightProps }`. A pattern's `cell` is a fraction of the frame's
+ * shorter side (a number, or [along u, along v]). cast 'form' throws a shadow as long as the body runs along the
+ * light; 'cover' (an awning, a porch roof, a roof over an open side) shades all that is within the cast length under it.
  * @param {any} desc @param {Record<string, ArrayLike<number>>} [ramps] named ramps (the plan's palette.ramps)
  * @param {{ short?: number, seed?: number, detail?: number }} [o] short: px of the frame's shorter side (the ambient frame's)
  * @returns {Material}
@@ -391,9 +401,9 @@ export function materialOf(desc, ramps = {}, o = {}) {
     pattern = patternOf(p.kind, { ...p, cell: typeof c === 'number' ? px(c) : c && c.length >= 2 ? [px(c[0]), px(c[1])] : undefined, seed: p.seed ?? seed, unit: short / 360 });
   }
   const cast = desc.cast ?? 'none';
-  if (cast !== 'none' && cast !== 'form' && cast !== 'slab') throw new Error(`materialOf: unknown cast '${cast}' (none, form, slab)`);
+  if (cast !== 'none' && cast !== 'form' && cast !== 'cover' && cast !== 'slab') throw new Error(`materialOf: unknown cast '${cast}' (none, form, cover, slab)`);
   return {
     ramp, body: desc.body ?? (ramp.length >> 1), pattern, wear: desc.wear ?? 0, vary: desc.vary ?? 0.3, emis: desc.emis ?? 0,
-    occ: cast === 'slab' ? 255 : cast === 'form' ? OCC_CAST : 0, light: desc.light, detail: o.detail ?? 1, seed, unit: short / 360,
+    occ: cast === 'slab' ? 255 : cast === 'form' ? OCC_CAST : cast === 'cover' ? OCC_COVER : 0, light: desc.light, detail: o.detail ?? 1, seed, unit: short / 360,
   };
 }

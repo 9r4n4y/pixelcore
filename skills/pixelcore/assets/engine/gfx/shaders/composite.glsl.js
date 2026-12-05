@@ -86,6 +86,12 @@
 //   rim.emissive × that neighbour's own emissive light and rim.glow × the area glow at the neighbour's layer position
 //   (light bleeding through from behind). Added after the cap and the toe; the framing band (env.frame) takes it too
 //   unless rim.fg is false. The receivers are never behind the play plane, so nothing there is re-lit.
+//   THE WORLD'S END IS NOT AN EDGE: a neighbour beyond the play layers' own extent (u_rimExt: the buffer's pad ring
+//   when the camera rests on a scene bound, or whatever shows past a play layer smaller than the view) is never
+//   "open", so a mass that runs off the end of the level takes no rim there, in any of the three forms. Nor is it
+//   mass: the plane rim counts a member's thickness INSIDE the world only (a post in the world's last column, a bar
+//   on its last row stay thin), and the plain and line rims read the nearest px inside instead (a top edge keeps
+//   its rim up to the last column; the face the world's end cuts stays dark).
 //   LINE (rim.line: true; off by default: an env that only sets rim { width, color, gain } gets the plain rim): the rim is one unbroken line. The share rim.solid of it is the light's own colour
 //   whatever the receiver's albedo (an ink outline, a flat black frame px take it too: albedo alone leaves gaps
 //   wherever the edge px is dark); a rim px is never dithered by the grade (hdr.a = 1); and it stops under the bloom
@@ -257,6 +263,7 @@ uniform vec4 u_rimCol;      // rgb = rim colour × gain (linear), a = 1 when env
 uniform vec4 u_rimK;        // x = share of the neighbour's own emissive light, y = share of the area glow there, z = 0 (albedo × rim) or 1 + rim.solid (the line), w = luminance the rim stops under (0 = none)
 uniform vec4 u_rimP;        // the rim as a LIT PLANE (rim.plane): xy = px wide on an edge facing the light along x / y, signed toward the
                             // light (0 = that axis takes none), z = least member thickness px (0 = off: the edge / line rim), w unused
+uniform ivec4 u_rimExt;     // the play layers' extent in buffer px, inclusive (x0, y0, x1, y1): a neighbour outside it is never an open edge
 uniform vec4 u_fogL[3];     // rgb = flat fog colour of bg1 / bg2 / bg3 (dimmed by the scene's darkness), a = 1 when set
 uniform vec4 u_fogLK[3];    // x = 0 the one curve, 1 own density (y), 2 own fog share (y)
 uniform sampler2D u_darkMap; // R8 darkness map of the scene: one texel per tile, world space; 1 = env.dark in full
@@ -483,11 +490,15 @@ float areaBand(float z, float zb) {
   return zb > 254.5 ? 4.0 : z <= Z_BG_START ? 0.0 : z < Z_BG_SPLIT1 ? 1.0 : z < Z_BG_SPLIT2 ? 2.0 : 3.0;
 }
 
+// is buffer px q beyond the play layers' own extent (the world's end)? What shows there is not behind an edge.
+bool rimBeyond(ivec2 q) { return q.x < u_rimExt.x || q.y < u_rimExt.y || q.x > u_rimExt.z || q.y > u_rimExt.w; }
+
 // ---- the rim as a LIT PLANE (rim.plane; see the header)
 #define RIM_T 24
 // is buffer px q OPEN to a rim receiver: a background layer or the sky (fgAll: anything behind the foreground)?
 bool rimOpen(ivec2 q, ivec2 hi, bool fgAll, out vec4 na) {
   na = texelFetch(u_aux, clamp(q, ivec2(0), hi), 0);
+  if (rimBeyond(q)) return false;                           // past the end of the world: not an edge
   float nzb = floor(na.r * 255.0 + 0.5), nz = nzb / 255.0;
   return nzb > 0.5 && (fgAll ? nz >= PLAY_Z_MIN : nz > Z_BEHIND);
 }
@@ -503,9 +514,11 @@ bool rimAxis(ivec2 px, ivec2 s, int w, int T, ivec2 hi, bool fgAll, out ivec2 q,
   if (k == 0) return false;
   q = clamp(px + s * k, ivec2(0), hi);
   vec4 t;
+  // The thickness is counted INSIDE the world: a px beyond the play layers' extent is neither open nor mass, so it
+  // ends a run and adds nothing to it (a member that only touches the world's end is as thin as it shows)
   for (int j = 1; j <= RIM_T; j++) {                         // into the mass (away from the light)
     if (j > T - k) break;
-    if (rimOpen(px - s * j, hi, fgAll, t)) return false;
+    if (rimBeyond(px - s * j) || rimOpen(px - s * j, hi, fgAll, t)) return false;
   }
   // along the edge: the member's width on the px's own row AND on the row T px into the mass. A thin member standing
   // under a thin one (a strand or a post under a bar, a comb of strands) is deep on its own column and long on the
@@ -514,8 +527,8 @@ bool rimAxis(ivec2 px, ivec2 s, int w, int T, ivec2 hi, bool fgAll, out ivec2 q,
   for (int r = 0; r < 2; r++) {
     ivec2 o = r == 0 ? px : px - s * max(T - k, 0);
     int run = 1;
-    for (int j = 1; j < RIM_T; j++) { if (run >= T || rimOpen(o + p * j, hi, fgAll, t)) break; run++; }
-    for (int j = 1; j < RIM_T; j++) { if (run >= T || rimOpen(o - p * j, hi, fgAll, t)) break; run++; }
+    for (int j = 1; j < RIM_T; j++) { if (run >= T || rimBeyond(o + p * j) || rimOpen(o + p * j, hi, fgAll, t)) break; run++; }
+    for (int j = 1; j < RIM_T; j++) { if (run >= T || rimBeyond(o - p * j) || rimOpen(o - p * j, hi, fgAll, t)) break; run++; }
     if (run < T) return false;
   }
   return true;
@@ -547,11 +560,15 @@ vec3 rimLight(ivec2 px, float z) {
   if (u_rimP.z > 0.5) return rimPlane(px, z);              // rim.plane: the lit plane instead of the edge
   if (u_rimCol.a < 0.5 || z > Z_BEHIND || (u_rim.w < 0.5 && z < PLAY_Z_MIN)) return vec3(0.0);
   ivec2 st = ivec2(u_rim.xy), hi = textureSize(u_aux, 0) - 1;
+  if (rimBeyond(px)) return vec3(0.0);                     // a px that is itself past the world's end has no edge
+  // the world ends at the play layers' extent: a neighbour past it is read at the nearest px inside, so the face the
+  // world's end cuts meets only its own mass (no rim) and an edge that runs up to the end keeps its rim to the last px
+  ivec2 lo = max(ivec2(0), u_rimExt.xy), up = min(hi, u_rimExt.zw);
   // rim.fg 'all': a foreground px stands against whatever is behind the foreground (the play plane too)
   bool fgAll = u_rim.w > 1.5 && z < PLAY_Z_MIN;
   for (int k = 1; k <= 4; k++) {
     if (float(k) > u_rim.z + 0.5) break;
-    ivec2 q = clamp(px + st * k, ivec2(0), hi);
+    ivec2 q = clamp(px + st * k, lo, up);
     vec4 na = texelFetch(u_aux, q, 0);
     float nzb = floor(na.r * 255.0 + 0.5), nz = nzb / 255.0;
     if (nzb < 0.5 || (fgAll ? nz < PLAY_Z_MIN : nz <= Z_BEHIND)) continue;   // still the play plane / foreground: look one px further

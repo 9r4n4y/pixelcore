@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, runMain, UsageError, fmtBytes } from './lib/cli.mjs';
 import { ffmpegBin } from './lib/ffmpeg.mjs';
+import { gateLine } from './lib/clock.mjs';
 
 const HELP = `build-single — one self-contained HTML file from a project's index.html + ES modules
 
@@ -30,6 +31,8 @@ How: walks static imports (import/export ... from, import '...', literal import(
 importmap as a data: URL. Local stylesheets and classic scripts are inlined; modulepreload links are dropped.
 Warnings: non-literal import(), import.meta.url (relative URLs against it break inside a data: module), bare or
 remote specifiers (kept as they are), fetches of files that were not embedded.
+With a budget clock (round.mjs --start) in the current folder the first line says whether this build is a SAFETY COPY
+or the FINAL CAPTURE; it never changes the exit code.
 Exit codes: 0 ok (warnings allowed) · 1 build error (missing module, unreadable html) · 2 bad arguments.
 `;
 
@@ -245,6 +248,10 @@ async function main() {
   if (!pos[0]) throw new UsageError('missing <index.html>');
   if (!opt.out) throw new UsageError('missing --out <file.html>');
   if (!fs.existsSync(pos[0])) throw new UsageError(`no such file: ${pos[0]}`);
+  // a build is a capture: it says first what it is on the budget clock (nothing without one)
+  let gate = '';
+  try { gate = gateLine(process.cwd(), 'build-single'); } catch { gate = ''; }
+  if (gate) console.log(gate);
   const r = buildSingle({ html: pos[0], title: opt.title, embed: opt.embed, audio: !!opt.audio, audioBitrate: opt['audio-bitrate'], exclude: opt.exclude, keepComments: !!opt['keep-comments'] });
   fs.mkdirSync(path.dirname(path.resolve(opt.out)), { recursive: true });
   fs.writeFileSync(opt.out, r.html);

@@ -26,11 +26,18 @@
 // rides the head down, then rests in the column; one at the landing). Light level moves in eighths only.
 // JET is a vent on a clock (idle, tell, active): closed-form puffs along `dir`, a wind puff when it fires, and a
 // push for the bodies in it (kit.pushed, kit.force; pushAt(box) for one actor).
-// PUFFS (createPuffs, and createJet({ puff: true })) are STEPPED PIXEL PUFFS: smoke and steam as opaque blobs of
-// whole-px rects that grow in 2–4 size steps, then break into two smaller blobs and into loose blocks. No alpha, no
-// discs, no dots: each puff is a shade-toned base, a body and a lit cap offset toward the light. They are drawn with
+// PUFFS (createPuffs, and createJet with the smoke or steam preset, or `puff: true`) are STEPPED PIXEL PUFFS: smoke
+// and steam as opaque blobs of whole-px rects. No alpha, no discs, no dots. A column is ONE CONNECTED, TAPERING MASS
+// at every frame size: the kit takes as many puffs as keep each one overlapping the next, they leave the source
+// small, grow in 2–4 size steps, shrink again toward the tip and only there break into two smaller blobs and loose
+// blocks; the whole column is shaded as one body (a shade-toned silhouette, the body moved toward the light, lit
+// caps on its widest part), not as a string of lit balls. A `rate` under what keeps the column connected is raised
+// to it; puffs that are MEANT to come apart (a chuffing stack, a signal) are asked for with `apart: true`, and then
+// each is a small lumpy cloud (three lobes, the underside in shade), never a shaded ball. They are drawn with
 // the BATCH into the G-buffer (kit.draw), so the engine lights them where they are, the palette snap keeps them
 // flat, and on a background plane (`plane`) they scroll with that layer to the px and take its haze: rigid.
+// Soft alpha points (createJet with flame, spray or air; smoke or steam only with `puff: false`) are for what glows
+// or sprays: under a palette snap a soft point below about 0.35 alpha lands on the colour behind it and is gone.
 // Loops (ctx.v[CLOOP] > 0): everything here is closed-form: speeds and clocks snap to the loop, nothing collides,
 // no particles are spawned. A weather drop travels a whole number of spans per loop along the way it falls, never
 // zero: in a short loop slow kinds (snow, ash, petals) fall faster than their preset, they do not hang.
@@ -504,10 +511,12 @@ const SHIM = { row: 1, cell: 16, edge: 0.4, parallax: 1 };
  *   light?: number, plane?: import('../live/core.js').PlaneOpts | import('../live/core.js').Plane | null }} o
  *   dir: degrees, 0 = +x, 90 = down, -90 = up (-90); len px (48); idle / tell / active seconds (2, .4, 1); push:
  *   px/s the jet gives a body in it (120); preset: steam | flame | smoke | spray | air; offset: seconds into the clock.
- *   puff: true = STEPPED PIXEL PUFFS instead of soft points: opaque blobs in three sizes that break up at the tip,
- *   drawn with the batch (kit.draw) at `z` (default just in front of the props), lit by the scene; `colors` are then
- *   [lit, body, shade]; light −1 | 1 = the side the lit cap sits on (−1). plane: the jet lives on that plane's layer
- *   px (always as puffs; it pushes nothing and stirs no wind there).
+ *   puff: STEPPED PIXEL PUFFS instead of soft points (default true for smoke and steam, false for flame, spray and
+ *   air): one connected mass of opaque blobs, narrow at the vent, widest past the middle, tapering and breaking up at
+ *   the tip, drawn with the batch (kit.draw) at `z` (default just in front of the props) and lit by the scene;
+ *   `colors` are then [lit, body, shade] (two entries: [lit, body]); light −1 | 1 = the side the lit cap sits on (−1).
+ *   puff: false = soft alpha points for smoke or steam too (a palette snap swallows them under about 0.35 alpha).
+ *   plane: the jet lives on that plane's layer px (always as puffs; it pushes nothing and stirs no wind there).
  */
 export function createJet(o) {
   const name = o.preset ?? 'steam', J0 = JETS[name];
@@ -518,19 +527,28 @@ export function createJet(o) {
   const SHIMK = JK === 1 ? SHIM : { ...SHIM, cell: Math.max(4, Math.round(SHIM.cell * JK)) };
   const x = Math.round(o.x), y = Math.round(o.y), len = o.len ?? 48 * scaleOf(o.unit).k, a = (o.dir ?? -90) * DEG, dx = Math.cos(a), dy = Math.sin(a);
   const idle = o.idle ?? 2, tell = o.tell ?? 0.4, act = o.active ?? 1, P = idle + tell + act, push = o.push ?? 120 * scaleOf(o.unit).k;
-  const ramp = o.colors && o.colors.length ? o.colors : J.colors, n = J.n, pad = Math.max(J.size[0], J.size[1]) + len * J.spread;
+  const ramp = o.colors && o.colors.length ? o.colors : J.colors, pad = Math.max(J.size[0], J.size[1]) + len * J.spread;
+  const puff = !!o.plane || (o.puff ?? (name === 'smoke' || name === 'steam')) === true;
+  const PR = Int8Array.of(puffR(J.size[0]), puffR((J.size[0] + J.size[1]) / 2), puffR(J.size[1]));
+  // puffs: as many as keep each one overlapping the next along the length (never fewer than the preset's)
+  const n = puff ? Math.max(J.n, Math.min(48, linkCount(len, Math.min(PR[0], PR[1], PR[2])))) : J.n;
+  const rLink = puff ? linkRadius(len, n) : 0;
   const bx = Math.min(x, x + dx * len) - pad, by = Math.min(y, y + dy * len) - pad - Math.max(0, J.rise);
   const bw = Math.abs(dx * len) + pad * 2, bh = Math.abs(dy * len) + pad * 2 + Math.abs(J.rise);
   const STY = { blend: J.blend, lit: false, gain: J.gain, z: o.z ?? 0, air: true, on: null, absorb: 1 };
   const PH = new Float32Array(n), PB = new Float32Array(n * FX_POINT_STRIDE), stat = new Float32Array(2);
   const rng = makeRng(instSeed(x, y, (o.seed ?? 0) + 0x1e7));
   for (let i = 0; i < n; i++) PH[i] = rng() * TAU;
+  // puffs fan out together: the sideways phase runs once round the ring of puffs, so neighbours stay side by side
+  const WP = puff ? new Float32Array(n) : PH, wp0 = rng() * TAU;
+  if (puff) for (let i = 0; i < n; i++) WP[i] = wp0 + (TAU * i) / n;
   const C = new Float64Array(4);              // clock scale and travel time for the loop they were snapped for; bodies last tick
   C[0] = 1; C[1] = len / J.speed; C[2] = -1;
   const always = idle + tell <= 0 || P <= 0, off = o.offset ?? 0;
-  const puff = !!o.puff || !!o.plane, nc0 = ramp.length, lightX = (o.light ?? -1) < 0 ? -1 : 1;
+  const nc0 = ramp.length, lightX = (o.light ?? -1) < 0 ? -1 : 1;
   const PSTY = puff ? makeStyle({ z: o.z || Z.PROP - 0.02, occ: 0, emis: 0 }) : null;
-  const PR = Int8Array.of(puffR(J.size[0]), puffR((J.size[0] + J.size[1]) / 2), puffR(J.size[1]));
+  // radii by age: the vent, the middle, the widest part, then the taper and the loose end
+  const rTaper = Math.max(rLink, Math.min(PR[1], PR[2])), rEnd = Math.max(rLink, Math.min(PR[0], PR[2]));
   const kit = {
     kind: 'jet', bounds: new Float32Array([bx, by, bw, bh]), count: n, reactive: true, stat, on: true,
     /** JET_IDLE | JET_TELL | JET_ACTIVE */
@@ -590,7 +608,9 @@ export function createJet(o) {
     },
 
     /**
-     * Puff mode: the jet as stepped pixel puffs in the G-buffer, oldest first (the young ones near the vent on top).
+     * Puff mode: the jet as ONE mass of stepped pixel puffs in the G-buffer: three passes over the puffs (the shade
+     * silhouette, the bodies moved toward the light, the lit caps), each oldest first (the young ones near the vent
+     * on top).
      * @param {any} b r.batch (or the manager's offset batch on a plane) @param {LiveCtx} ctx @param {0|1} [pass]
      */
     draw(b, ctx, pass = 0) {
@@ -599,17 +619,21 @@ export function createJet(o) {
       const p = P * C[0], c0 = idle * C[0], c1 = (idle + tell) * C[0], ts = t + off * C[0];
       const f0 = t / tp - Math.floor(t / tp), i0 = Math.min(n - 1, Math.max(0, Math.ceil((1 - f0) * n) - 1));
       let styled = false;
-      for (let q = 0; q < n; q++) {
-        const i = (i0 - q + n) % n, f = t / tp + i / n, u = f - Math.floor(f);
-        let c = always ? 0 : (ts - u * tp) % p;
-        if (c < 0) c += p;
-        const born = always ? JET_ACTIVE : c < c0 ? JET_IDLE : c < c1 ? JET_TELL : JET_ACTIVE;
-        if (born === JET_IDLE || (born === JET_TELL && u > 0.25)) continue;
-        const along = u * len, wob = Math.sin(PH[i] + u * 5) * along * J.spread;
-        if (!styled) { b.style(PSTY); styled = true; }
-        stampPuff(b, Math.round(x + dx * along - dy * wob), Math.round(y + dy * along + dx * wob - J.rise * u * u),
-          PR[u < 0.75 ? Math.min(2, (u * 4) | 0) : 2], u < 0.75 ? 0 : u < 0.9 ? 1 : 2,
-          ramp[0], ramp[Math.min(1, nc0 - 1)], ramp[nc0 - 1], lightX, PH[i]);
+      for (let part = 1; part <= 3; part++) {
+        for (let q = 0; q < n; q++) {
+          const i = (i0 - q + n) % n, f = t / tp + i / n, u = f - Math.floor(f);
+          let c = always ? 0 : (ts - u * tp) % p;
+          if (c < 0) c += p;
+          const born = always ? JET_ACTIVE : c < c0 ? JET_IDLE : c < c1 ? JET_TELL : JET_ACTIVE;
+          if (born === JET_IDLE || (born === JET_TELL && u > 0.25)) continue;
+          // (half the soft points' fan, on a slower wave: a puff stays within reach of the next one out to the tip)
+          const along = u * len, wob = Math.sin(WP[i] + u * 2.5) * along * J.spread * 0.5;
+          if (!styled) { b.style(PSTY); styled = true; }
+          const r = u < 0.2 ? PR[0] : u < 0.45 ? PR[1] : u < 0.72 ? PR[2] : u < 0.93 ? rTaper : rEnd;
+          stampPuff(b, Math.round(x + dx * along - dy * wob), Math.round(y + dy * along + dx * wob - J.rise * u * u),
+            r < rLink ? rLink : r, u < 0.84 ? 0 : u < 0.93 ? 1 : 2,
+            ramp[0], ramp[Math.min(1, nc0 - 1)], ramp[nc0 - 1], lightX, PH[i], part);
+        }
       }
     },
 
@@ -623,6 +647,15 @@ export function createJet(o) {
 /** radius px of a puff step from a soft-point size */
 const puffR = (/** @type {number} */ size) => Math.max(1, Math.round(size * 0.8));
 
+// A CONNECTED COLUMN: neighbouring puffs overlap by half when the px between their centres stay under LINK × the
+// smaller radius (an even stem, no beads). TRAVEL0 is the fastest a puff of createPuffs moves, in lengths per life
+// (its path is u (1.2 − 0.2 u)).
+const LINK = 1, TRAVEL0 = 1.2;
+/** puffs a path of `len` px needs so that each overlaps the next at radius r. @param {number} len @param {number} r @param {number} [k] */
+const linkCount = (len, r, k = 1) => Math.max(3, Math.ceil((k * len) / (LINK * Math.max(1, r))));
+/** the least radius at which n puffs on `len` px still overlap. @param {number} len @param {number} n @param {number} [k] */
+const linkRadius = (len, n, k = 1) => Math.max(1, Math.ceil((k * len) / (LINK * Math.max(1, n))));
+
 /** A stepped disc of radius r (whole px) from three rects: a bar, the inscribed square, a post. @param {any} b */
 function blob(b, /** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ r, /** @type {number} */ c) {
   if (r <= 1) { b.rect(cx - 1, cy - 1, 2, 2, c); return; }
@@ -634,12 +667,28 @@ function blob(b, /** @type {number} */ cx, /** @type {number} */ cy, /** @type {
 
 /**
  * One stepped pixel puff at whole px. thin 0 = whole: a base in the shade tone, the body a step smaller and moved
- * toward the light, a lit cap on it (from r 4). thin 1 = breaking: two smaller blobs, no cap. thin 2 = loose blocks.
+ * toward the light, a lit cap on it (a blob from r 4, a 2 × 3 px patch at r 3; a puff under r 3 is flat: one tone, no
+ * single lit px). thin 1 = breaking: two smaller blobs, no cap. thin 2 = loose blocks.
+ * `part` draws one layer of it, so a column of puffs is shaded as ONE mass (every base, then every body, then every
+ * cap): 1 = the shade base, 2 = the body (and a breaking puff), 3 = the lit cap; 0 = all of it at once.
+ * `lone`: a whole puff that stands on its own (no neighbour overlaps it) is a small LUMPY CLOUD: two lobes side by
+ * side with a shaded underside and a third lobe on top that carries the light; never a disc with a base and a cap
+ * (that is a ball).
  * @param {any} b the batch @param {number} x @param {number} y @param {number} r @param {number} thin
  * @param {number} cLit @param {number} cBody @param {number} cShade @param {number} lx −1 | 1 @param {number} ph 0..TAU
+ * @param {number} [part] @param {boolean} [lone]
  */
-function stampPuff(b, x, y, r, thin, cLit, cBody, cShade, lx, ph) {
+function stampPuff(b, x, y, r, thin, cLit, cBody, cShade, lx, ph, part = 0, lone = false) {
   const k = ((ph * 0.6366) | 0) & 3;                                     // one of four layouts, fixed per puff
+  if (thin !== 0 && (part === 1 || part === 3)) return;                  // a breaking puff is body only
+  if (lone && thin === 0 && r >= 2) {
+    // (lobes of 0.7 r, their centres r − that apart: they overlap, and the cloud is as wide as the disc it replaces)
+    const h = Math.max(1, Math.round(r * 0.7)), g = Math.max(1, r - h), sx = (k & 1) ? 1 : -1, up = g + ((k & 2) ? 1 : 2), dn = Math.max(1, Math.round(r * 0.25));
+    if (part <= 1) { blob(b, x - sx * g, y + dn, h, cShade); blob(b, x + sx * g, y + dn + 1, h, cShade); }   // the underside: two lobes in shade
+    if (part === 0 || part === 2) { blob(b, x - sx * g, y, h, cBody); blob(b, x + sx * g, y + 1, h, cBody); blob(b, x + sx * g, y - up, Math.max(1, h - 1), cBody); }
+    if ((part === 0 || part === 3) && h >= 2) b.rect(x + sx * g - (lx < 0 ? h - 1 : 0), y - up - h + 2, h - 1, Math.max(1, (h - 1) >> 1), cLit);   // light on the top lobe, on its lit side
+    return;
+  }
   if (thin === 2) {
     b.rect(x - r + (k & 1), y - (r >> 1), 2, 2, cBody);
     b.rect(x + (r >> 1), y - r + (k >> 1), 2, 2, cBody);
@@ -653,19 +702,21 @@ function stampPuff(b, x, y, r, thin, cLit, cBody, cShade, lx, ph) {
     return;
   }
   const o = r >= 3 ? Math.max(1, Math.round(r * 0.25)) : 0;
-  if (o === 0) { blob(b, x, y, r, cBody); b.rect(lx < 0 ? x - 1 : x, y - 1, 1, 1, cLit); return; }
+  if (o === 0) { if (part !== 1 && part !== 3) blob(b, x, y, r, cBody); return; }
   const s = Math.max(1, Math.round(o * 0.7));
-  blob(b, x, y, r, cShade);
-  blob(b, x + lx * s, y - s, r - o, cBody);
+  if (part <= 1) blob(b, x, y, r, cShade);
+  if (part === 0 || part === 2) blob(b, x + lx * s, y - s, r - o, cBody);
+  if (part === 1 || part === 2) return;
   if (r >= 4) blob(b, x + lx * 2 * s, y - 2 * s, Math.max(1, Math.round(r * 0.45)), cLit);
-  else b.rect(x + lx * s - (lx < 0 ? 1 : 0), y - s - 1, 2, 1, cLit);
+  else b.rect(x + lx * s - (lx < 0 ? 1 : 0), y - s - 1, 2, r, cLit);     // (r px tall: in a column the caps of neighbours join into one streak, not a ladder of dashes)
 }
 
-/** per preset: puffs / s, life s, px the column rises, radii of the growing steps, px it leans at full wind, px of
- *  side wobble, the share of its life a puff grows for (then it thins), neutral greys [lit, body, shade] */
-const PUFFS = /** @type {Record<string, { rate: number, life: number, len: number, sizes: number[], lean: number, wob: number, grow: number, colors: number[] }>} */ ({
-  smoke: { rate: 3.4, life: 3.2, len: 54, sizes: [2, 3, 5, 6], lean: 22, wob: 3, grow: 0.62, colors: [0xb0b0b0, 0x8c8c8c, 0x6a6a6a] },
-  steam: { rate: 4.5, life: 1.6, len: 34, sizes: [2, 3, 4], lean: 14, wob: 2, grow: 0.5, colors: [0xffffff, 0xe8e8e8, 0xc0c0c0] },
+/** per preset: life s, px the column rises, radii of the growing steps, px it leans at full wind, px of side
+ *  wobble, the share of its life a puff grows for (then it tapers and thins), neutral greys [lit, body, shade].
+ *  (No rate: the kit takes as many puffs as keep the column connected.) */
+const PUFFS = /** @type {Record<string, { life: number, len: number, sizes: number[], lean: number, wob: number, grow: number, colors: number[] }>} */ ({
+  smoke: { life: 3.2, len: 54, sizes: [2, 3, 5, 6], lean: 22, wob: 3, grow: 0.62, colors: [0xb0b0b0, 0x8c8c8c, 0x6a6a6a] },
+  steam: { life: 1.6, len: 34, sizes: [2, 3, 4], lean: 14, wob: 2, grow: 0.5, colors: [0xffffff, 0xe8e8e8, 0xc0c0c0] },
 });
 /** the presets of createPuffs */
 export const PUFF_PRESETS = Object.freeze(Object.keys(PUFFS));
@@ -673,8 +724,15 @@ export const PUFF_PRESETS = Object.freeze(Object.keys(PUFFS));
 /**
  * A column of STEPPED PIXEL PUFFS from a point: chimney smoke, a kettle's or a vent's steam, a funnel, a censer, dust
  * off a grinder. Each puff is an opaque blob of whole-px rects (stampPuff above) that leaves the source small, grows
- * through `sizes` (2–4 radii) while it rises and slows, then thins: it breaks into two smaller blobs, then into loose
- * blocks, and is gone. Closed-form (a puff's place is a function of its age), it leans with the wind and wobbles a
+ * through `sizes` (2–4 radii) while it rises and slows, then TAPERS: it steps back down through the sizes, breaks
+ * into two smaller blobs, then into loose blocks, and is gone. Without `rate` the column is ONE CONNECTED MASS at
+ * every frame size: the kit takes as many puffs as keep each one overlapping the next (48 at most; on a path too
+ * long for that the smallest radii are raised until they do), their side wobble runs along the column as one
+ * wave, and the whole column is shaded as one body (shade silhouette, body, lit caps). A `rate` you give makes it
+ * DENSER, never sparser: under what keeps the column connected (1.2 × len / (the smallest radius × life) puffs a
+ * second: about 10 for smoke, 13 for steam) the kit takes that instead. Puffs that are meant to come apart (a chuffing
+ * stack, a signal) are `apart: true`: then `rate` is kept as given (default: a quarter of the connected count) and each
+ * puff is a small lumpy cloud of its own (three lobes, the underside in shade). Closed-form (a puff's place is a function of its age), it leans with the wind and wobbles a
  * px or two; `on = false` lets the puffs in the air finish and starts no new ones. Drawn with the BATCH (kit.draw):
  * opaque G-buffer px at `z`, non-occluding, lit by the scene like anything else, so smoke in shade is dark and smoke in
  * a beam is bright with no alpha anywhere. Give it `colors` [lit, body, shade] from your ramp (one or two entries
@@ -682,9 +740,12 @@ export const PUFF_PRESETS = Object.freeze(Object.keys(PUFFS));
  * the manager draws it at the plane's depth; scripts/rigid.mjs passes with it on screen.
  * @param {{ x: number, y: number, preset?: string, colors?: ArrayLike<number>, dir?: number, len?: number, rate?: number,
  *   life?: number, sizes?: ArrayLike<number>, lean?: number, wobble?: number, grow?: number, light?: number, z?: number,
- *   emis?: number, front?: boolean, wind?: number, seed?: number,
+ *   emis?: number, front?: boolean, wind?: number, seed?: number, apart?: boolean,
  *   plane?: import('../live/core.js').PlaneOpts | import('../live/core.js').Plane | null }} o
- *   preset smoke | steam · dir degrees (−90 = up) · len px a puff travels · rate puffs / s (at most 48 alive) · life s ·
+ *   preset smoke | steam · dir degrees (−90 = up) · len px a puff travels · rate puffs / s (rate × life puffs alive,
+ *   at most 48, and never fewer than keep the column connected: ceil(1.2 × len / the smallest radius) alive, 25 … 33
+ *   for smoke and 16 … 21 for steam by frame size, which is also the default) · apart: true = separate puffs, `rate`
+ *   as given · life s ·
  *   sizes radii px, small → big · lean px at the tip in a full wind (0 = none) · wobble px · grow 0..1 · light −1 | 1
  *   the side of the lit cap (−1) · z (just in front of the props) · emis 0..255 (steam over a fire; 0) · front: draw
  *   in pass 1 (over the actors) · wind: a fixed wind −1..1 instead of the scene's
@@ -699,14 +760,23 @@ export function createPuffs(o) {
   const x = Math.round(o.x), y = Math.round(o.y), len = o.len ?? D.len, life0 = Math.max(0.2, o.life ?? D.life);
   const a = (o.dir ?? -90) * DEG, dx = Math.cos(a), dy = Math.sin(a), lean = o.lean ?? D.lean, wob = o.wobble ?? D.wob;
   const grow = Math.min(0.95, Math.max(0.05, o.grow ?? D.grow)), lightX = (o.light ?? -1) < 0 ? -1 : 1, pass0 = o.front ? 1 : 0;
-  const sz = Int8Array.from(o.sizes && o.sizes.length ? o.sizes : D.sizes, (v) => Math.max(1, Math.min(48, Math.round(v)))), ns = sz.length, rmax = sz[ns - 1];
-  const n = Math.max(1, Math.min(48, Math.round((o.rate ?? D.rate) * life0)));
+  const sz = Int8Array.from(o.sizes && o.sizes.length ? o.sizes : D.sizes, (v) => Math.max(1, Math.min(48, Math.round(v)))), ns = sz.length;
+  // puffs alive: as many as keep each puff overlapping the next along the path (more when a higher rate asks for
+  // them), and on a path too long for 48 of them the least radius that still does. apart: the rate as given
+  const linked = o.apart !== true, rmin = Math.min(sz[0], sz[ns - 1]), need = linkCount(len, rmin, TRAVEL0);
+  const asked = o.rate === undefined ? (linked ? need : need / 4) : o.rate * life0;
+  const n = Math.max(1, Math.min(48, Math.round(linked ? Math.max(need, asked) : asked)));
+  const rLink = linked ? linkRadius(len, n, TRAVEL0) : 0, rmax = Math.max(sz[ns - 1], rLink);
   const src = o.colors && o.colors.length ? o.colors : D.colors, nc = src.length;
   const cLit = src[0], cBody = src[Math.min(1, nc - 1)], cShade = src[Math.min(2, nc - 1)];
   const STY = makeStyle({ z: o.z || Z.PROP - 0.02, occ: 0, emis: o.emis ?? 0 });
-  const PH = new Float32Array(n), stat = new Float32Array(2);
+  const PH = new Float32Array(n), WP = new Float32Array(n), stat = new Float32Array(2);
   const rng = makeRng(instSeed(x, y, (o.seed ?? 0) + 0x9f1));
   for (let i = 0; i < n; i++) PH[i] = rng() * TAU;
+  // the side wobble is ONE wave along the column: its phase runs a whole number of times round the ring of puffs,
+  // so a puff and the next are never thrown to opposite sides (PH stays each puff's own layout)
+  const wp0 = rng() * TAU, wm = Math.max(1, Math.round(n / 16));
+  for (let i = 0; i < n; i++) WP[i] = wp0 + (TAU * wm * i) / n;
   // S: life for the loop it was snapped for, that loop, on-since, off-since, the wind this tick (−1..1)
   const S = new Float64Array(5);
   S[0] = life0; S[1] = -1; S[2] = -1e9; S[3] = -2e9;
@@ -730,15 +800,21 @@ export function createPuffs(o) {
       const T = ctx.v[CLOOP], t0 = ctx.v[CT], t = T > 0 ? t0 - Math.floor(t0 / T) * T : t0, life = S[0], w = S[4];
       const f0 = t / life - Math.floor(t / life), i0 = Math.min(n - 1, Math.max(0, Math.ceil((1 - f0) * n) - 1));
       let m = 0;
-      for (let q = 0; q < n; q++) {                                       // oldest first: the young ones at the source on top
-        const i = (i0 - q + n) % n, f = t / life + i / n, u = f - Math.floor(f);
-        if (T > 0) { if (!kit.on) continue; }
-        else { const tb = t0 - u * life; if (kit.on ? tb < S[2] && tb >= S[3] : tb >= S[3] || tb < S[2]) continue; }
-        const e = u * (1.6 - 0.6 * u), sw = Math.sin(PH[i] + u * 5) * wob * u;
-        const px = Math.round(x + dx * len * e - dy * sw + w * lean * u * u), py = Math.round(y + dy * len * e + dx * sw);
-        if (m++ === 0) b.style(STY);
-        if (u < grow) stampPuff(b, px, py, sz[Math.min(ns - 1, ((u / grow) * ns) | 0)], 0, cLit, cBody, cShade, lightX, PH[i]);
-        else stampPuff(b, px, py, rmax, (u - grow) / (1 - grow) < 0.5 ? 1 : 2, cLit, cBody, cShade, lightX, PH[i]);
+      // three passes, so the column is shaded as one mass: every shade base, then every body, then every lit cap
+      for (let part = 1; part <= 3; part++) {
+        for (let q = 0; q < n; q++) {                                     // oldest first: the young ones at the source on top
+          const i = (i0 - q + n) % n, f = t / life + i / n, u = f - Math.floor(f);
+          if (T > 0) { if (!kit.on) continue; }
+          else { const tb = t0 - u * life; if (kit.on ? tb < S[2] && tb >= S[3] : tb >= S[3] || tb < S[2]) continue; }
+          const e = u * (TRAVEL0 - (TRAVEL0 - 1) * u), sw = Math.sin(WP[i] + u * 5) * wob * u;
+          const px = Math.round(x + dx * len * e - dy * sw + w * lean * u * u), py = Math.round(y + dy * len * e + dx * sw);
+          if (part === 1 && m++ === 0) b.style(STY);
+          // it grows through the sizes, then steps back down through them (the taper) and breaks up at the tip
+          let r, thin = 0;
+          if (u < grow) r = sz[Math.min(ns - 1, ((u / grow) * ns) | 0)];
+          else { const v = (u - grow) / (1 - grow); r = sz[Math.max(0, ns - 1 - ((v * ns) | 0))]; thin = v < 0.45 ? 0 : v < 0.8 ? 1 : 2; }
+          stampPuff(b, px, py, r < rLink ? rLink : r, thin, cLit, cBody, cShade, lightX, PH[i], part, !linked);
+        }
       }
       kit.alive = m;
     },

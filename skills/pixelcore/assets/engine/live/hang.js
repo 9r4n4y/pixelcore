@@ -34,6 +34,8 @@ const GREYS = [0x2c2c2c, 0x4a4a4a, 0x6c6c6c, 0x909090];
 const tone = (ramp, t) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.round(t * (ramp.length - 1))))];
 const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => (v < lo ? lo : v > hi ? hi : v);
 const PLAIN = { occ: 0, emis: 0, emisGI: null, outline: null };   // every sticky field: the last kit may have left a glow set
+/** the emissive byte of a lit hanger's glass at full level (a lamp body: 90–130) */
+const LIT_GLASS = 110;
 const ENV = { wind: /** @type {any} */ (null), tilemap: null };   // the verlet env, reused
 /** one thin segment between two pixels into a lines() buffer */
 function seg(/** @type {Float32Array} */ buf, /** @type {number} */ k, /** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1) {
@@ -64,7 +66,7 @@ function shove(sim, dist, bounds, reach, dt) {
 /** @type {Record<string, any>} */
 const SPANS = {
   cable: { gain: 0.6 }, rope: { dangle: 2, fray: 3 },
-  garland: { every: 9, rider: 'flag', riderLen: 4 }, bulbs: { every: 14, rider: 'bulb', riderLen: 2, emissive: 170 },
+  garland: { every: 9, rider: 'flag', riderLen: 4 }, bulbs: { every: 14, rider: 'bulb', riderLen: 2, emissive: 120 },
 };
 const R_BULB = 0, R_FLAG = 1, R_BEAD = 2, R_DROP = 3, RIDERS = { bulb: R_BULB, flag: R_FLAG, bead: R_BEAD, drop: R_DROP };
 
@@ -218,7 +220,8 @@ const HANGERS = {
  * `bob.draw(b, x, y, angle)` replaces the preset shape (style set, whole px). `light` = LampOpts (live/lamps.js):
  * the lamp follows `glow`, its spill stays at the bob's rest point (x, y + len + half the bob; move it with
  * light.spill.dx / dy); the kit then has lights(), areas, lit and `lamp`, and forwards attach / sync / tick to it.
- * `emissive` (0..255, default 200 with a light) is the glow of the glass pixels at full level.
+ * `emissive` (0..255, default 110 with a light) is the glow of the glass pixels at full level: a lamp body belongs at
+ * 90–130, where its own tones still show; near 200 a small glass blooms into a flat white disc.
  * @param {HangCommon & { x?: number, y?: number, len?: number, period?: number, amp?: number, ring?: number,
  *   decay?: number, chain?: 'rope'|'chain'|'rod', th?: number, bump?: boolean, emissive?: number,
  *   bob?: { w?: number, h?: number, shape?: string, draw?: (b: any, x: number, y: number, angle: number) => void },
@@ -248,7 +251,7 @@ export function createHanger(o = {}) {
   }
   const plane = p.plane ? createPlane(p.plane) : null;
   const lamp = p.light ? createLamp({ preset: 'hanging', ...p.light, plane: plane ?? undefined, x: p.light.x ?? A[0], y: p.light.y ?? A[1] + len + bh * 0.5, follow: glow }) : null;
-  const E = p.emissive ?? (lamp ? 200 : 0), GL = liveStyle({ z, ...PLAIN, emisGI: 0 });
+  const E = p.emissive ?? (lamp ? LIT_GLASS : 0), GL = liveStyle({ z, ...PLAIN, emisGI: 0 });
   const R = len + bh, bounds = new Float32Array(4);
   let touched = 0, ang = 0;
   const place = (/** @type {number} */ dt) => {

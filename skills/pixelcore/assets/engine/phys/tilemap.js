@@ -13,6 +13,13 @@
 //   a passable side / up exit is a gap in that wall / ceiling so an actor can leave through it.
 //   Use exitAt(x, y, w, h) each tick to find out when a box has left through an exit.
 //   Pass { openExits: false } for a closed box, { walls: false } for no outer walls at all.
+// - THE OUTER SIDE WALLS STOP THE BODY, NOT THE FIGURE. A body 8 px wide comes to rest with its centre 4 px from the
+//   world's end, and the camera clamps at that same end: a figure drawn wider than its body is cut by the frame
+//   there. { inset: px } moves the faces of both side walls that many px INTO the grid (the left wall's face stands
+//   at x = inset, the right wall's at pxW − inset; an open side exit stays open through it), so the body stops
+//   sooner: inset = half the figure's drawn width − half the body's width, or more. It is a wall for boxes and
+//   points (rectSolid, solidAt) and for rays (raycast, lineOfSight); the tile queries (kind, kindAtPx, isSolidTile,
+//   groundBelow …) keep answering for the grid's own tiles. Or close each end with solid columns in the grid itself.
 // - Exits may be closed: `locked` exits are SEALED while opts.exitOpen(exit) returns false, `oneWay:'in'`
 //   exits are arrival-only. Neither is ever returned by exitAt, both are solid (a sealed 'down' exit even
 //   closes the pit under its span). The seal state is re-read every update(dt) (or call refreshExits()).
@@ -69,6 +76,9 @@ const { EMPTY, SOLID, ONEWAY, LADDER, SLOPE_R, SLOPE_L, HAZARD, WATER, WATER_SUR
  * @typedef {Object} TilemapOptions
  * @property {boolean} [openExits]      default true: exits are gaps in the outer wall / ceiling (false = closed box)
  * @property {boolean} [walls]          default true: the outside is walls + ceiling; false = outside is empty everywhere
+ * @property {number} [inset]           px the two outer SIDE walls stand inside the grid (0): the left face at x = inset,
+ *                                      the right at pxW − inset, open where a side exit is. Stops a body before the
+ *                                      world's end, so a figure wider than its body is not cut by the frame there
  * @property {(exit: Record<string, any>) => boolean} [exitOpen]
  *           asked for every exit with a `locked` field — false = sealed. Without it locked exits count as open.
  * @property {number} [crumbleDelay]    s, default CRUMBLE_DELAY
@@ -91,6 +101,9 @@ export function createTilemap(room, opts = {}) {
   const HITS = Math.max(1, opts.breakHits ?? BREAK_HITS);
   const HZ = Math.max(1, Math.min(8, opts.hazardDepth ?? HAZARD_DEPTH));
   const WALLS = opts.walls !== false;
+  // the faces of the outer side walls (px): the grid's own ends, or `inset` px inside them
+  const INSET = WALLS ? Math.max(0, Math.min(Math.floor((room.pxW - 1) / 2), Math.round(opts.inset ?? 0))) : 0;
+  const WALL_L = INSET, WALL_R = room.pxW - INSET;
   /** @type {Array<Record<string, any>>} */
   const exits = room.exits || [];
   const exitOpenFn = typeof opts.exitOpen === 'function' ? opts.exitOpen : null;
@@ -180,9 +193,17 @@ export function createTilemap(room, opts = {}) {
     return false;
   }
 
+  /** Is the px (ix, iy) inside an inset side wall (and not in the rows of an open side exit)? @param {number} ix @param {number} iy */
+  function insetAt(ix, iy) {
+    if (ix >= WALL_L && ix < WALL_R) return false;
+    const ty = iy >> 3;
+    return !(ty >= 0 && ty < h && (ix < WALL_L ? openL[ty] : openR[ty]));
+  }
+
   /** Pixel-exact solidity (full solids and the filled half of slopes). */
   function solidAt(px, py) {
     const ix = Math.floor(px), iy = Math.floor(py);
+    if (INSET > 0 && insetAt(ix, iy)) return true;
     const tx = ix >> 3, ty = iy >> 3;
     const k = kind(tx, ty);
     if (k === EMPTY) return false;
@@ -201,6 +222,14 @@ export function createTilemap(room, opts = {}) {
     const tx0 = x >> 3, tx1 = (x + rw - 1) >> 3;
     const ty0 = y >> 3, ty1 = (y + rh - 1) >> 3;
     const right = x + rw - 1, bottom = y + rh - 1;
+    // an inset side wall: solid for every row of the rect that is not in an open side exit
+    if (INSET > 0 && (x < WALL_L || right >= WALL_R)) {
+      for (let ty = ty0; ty <= ty1; ty++) {
+        const inRows = ty >= 0 && ty < h;
+        if (x < WALL_L && !(inRows && openL[ty])) return true;
+        if (right >= WALL_R && !(inRows && openR[ty])) return true;
+      }
+    }
     for (let ty = ty0; ty <= ty1; ty++) {
       const inRows = ty >= 0 && ty < h;
       for (let tx = tx0; tx <= tx1; tx++) {
@@ -567,6 +596,28 @@ export function createTilemap(room, opts = {}) {
    * @returns {RayHit}
    */
   function raycast(x0, y0, x1, y1, out = sharedHit, flags = 0) {
+    tileRay(x0, y0, x1, y1, out, flags);
+    if (INSET === 0) return out;
+    // the inset side walls: where the segment first enters one, if that comes before the tiles' own hit
+    const dx = x1 - x0, dy = y1 - y0;
+    let t = -1, nx = 0;
+    if (x0 < WALL_L || x0 >= WALL_R) t = 0;                       // it starts inside one
+    else if (dx < 0 && x1 < WALL_L) { t = (WALL_L - x0) / dx; nx = 1; }
+    else if (dx > 0 && x1 >= WALL_R) { t = (WALL_R - x0) / dx; nx = -1; }
+    if (t < 0 || (out.hit && out.t <= t)) return out;
+    const hx = x0 + dx * t, hy = y0 + dy * t, ix = nx > 0 ? WALL_L - 1 : nx < 0 ? WALL_R : Math.floor(x0);
+    if (!insetAt(ix, Math.floor(hy))) return out;                 // an open side exit: the ray passes
+    out.hit = true; out.t = t; out.x = hx; out.y = hy; out.tx = ix >> 3; out.ty = Math.floor(hy) >> 3;
+    out.nx = nx; out.ny = 0; out.dist = Math.sqrt(dx * dx + dy * dy) * t; out.kind = SOLID;
+    return out;
+  }
+
+  /**
+   * The tiles' own segment cast (raycast adds the inset side walls).
+   * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {RayHit} out @param {number} flags
+   * @returns {RayHit}
+   */
+  function tileRay(x0, y0, x1, y1, out, flags) {
     const dx = x1 - x0, dy = y1 - y0;
     const len = Math.sqrt(dx * dx + dy * dy);
     let tx = Math.floor(x0) >> 3, ty = Math.floor(y0) >> 3;
@@ -672,6 +723,8 @@ export function createTilemap(room, opts = {}) {
     w, h,
     /** width / height in px */
     pxW: room.pxW, pxH: room.pxH,
+    /** px the outer side walls stand inside the grid (opts.inset; 0 = at the grid's own ends) */
+    inset: INSET,
     tileSize: T,
     /** live kind grid (row-major); differs from grid.kinds once tiles crumble/break */
     kinds,

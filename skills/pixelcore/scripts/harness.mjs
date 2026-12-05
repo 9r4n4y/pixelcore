@@ -1103,7 +1103,7 @@ Common options
                         background for the current directory if nothing listens there; --no-serve disables that)
   --hook <name>         global name of the page contract object (default ${DEFAULT_HOOK})
   --allow-errors        exit 0 even if the page threw uncaught exceptions
-  --strict              also fail on console.error and failed network requests
+  --strict              also fail on console.error, failed network requests and GL errors (Chrome's "WebGL: INVALID_…" lines)
   --quiet               do not echo console.log/info/debug (warnings and errors are always shown)
   --verbose             echo Chrome's own stderr
   --chrome-arg <flag>   extra Chrome flag (repeatable)
@@ -1154,7 +1154,17 @@ async function cli() {
   const { pos, opt } = parsed;
   const cmd = pos[0];
   if (!cmd || opt.help || cmd === 'help') { console.log(HELP); return 0; }
-  if (!['shot', 'run', 'probe'].includes(cmd)) { console.error(`harness: unknown command "${cmd}" (shot|run|probe; see --help)`); return 1; }
+  if (!['shot', 'run', 'probe'].includes(cmd)) {
+    console.error(`harness: unknown command "${cmd}" (shot|run|probe; see --help)`);
+    // a page where the command belongs: the other scripts take the page first, this one takes a command, then --url
+    let isFile = false;
+    try { isFile = fs.statSync(cmd).isFile(); } catch { isFile = false; }
+    if (/\.html?([?#].*)?$/i.test(cmd) || isFile) {
+      console.error(`harness: to load a page and fail on its errors: node scripts/harness.mjs shot --url ${cmd} --out ${opt.out || 'shots/boot.png'} --wait-for "window.__px && __px.ready" --strict`);
+      console.error(`harness: or the capture that checks as it shoots: node scripts/shot.mjs ${cmd} --out ${opt.out || 'shots/boot.png'} --strict`);
+    }
+    return 1;
+  }
 
   let script = null, vars = {};
   if (cmd === 'run') {
@@ -1218,8 +1228,10 @@ async function cli() {
       for (const e of page.errors.slice(0, 10)) console.error(`  - ${e.split('\n').join('\n    ')}`);
       code = code || 2;
     }
-    if (opt.strict && (nConsoleErr || nFail)) {
-      console.error(`[harness] FAIL (--strict): ${nConsoleErr} console.error message(s), ${nFail} failed request(s)`);
+    // GL errors: the lines Chrome logs for the page's WebGL context ("WebGL: INVALID_ENUM: ..."), no debug flag needed
+    const nGl = page.console.filter((c) => String(c.type).startsWith('browser:') && /^WebGL: (INVALID_|OUT_OF_MEMORY|CONTEXT_LOST)/.test(String(c.text))).length;
+    if (opt.strict && (nConsoleErr || nFail || nGl)) {
+      console.error(`[harness] FAIL (--strict): ${nConsoleErr} console.error message(s), ${nFail} failed request(s)${nGl ? `, ${nGl} GL error(s)` : ''}`);
       code = code || 2;
     }
     await page.close().catch(() => {});

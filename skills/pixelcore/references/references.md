@@ -4,10 +4,9 @@
 generator and want a target or a motion reference; you need to know what to ignore in a generated picture.
 
 **No reference image is required.** With words alone the plan and the frame spec are the target
-(`references/translate.md`, which also says what each kind of input is the authority for and how to turn it into
-planes, shapes, forms, materials, light and motion). This file is the tooling round that method: measuring a
-reference into numbers, making one with a generator when a long budget allows, motion references from video, and
-the list of defects not to copy. Paths are relative to the skill folder; commands assume `S=<skill folder>`.
+(`references/translate.md`, which also says what each kind of input is the authority for). This file is the
+tooling round that method: measuring a reference into numbers, making one with a generator when a long budget
+allows, motion references from video, and the list of defects not to copy. Paths are relative to the skill folder; commands assume `S=<skill folder>`.
 
 ## Contents
 1. [What each reference is the authority for](#1-what-each-reference-is-the-authority-for)
@@ -32,7 +31,7 @@ Builders hit numbers, not adjectives. For each reference, record these:
 
 1. **Pixel grid.** Generated and upscaled art is rarely on an integer grid.
    ```sh
-   node $S/scripts/refkit.mjs grid ref/a.png                      # BEST: scale 4.30 -> native ~320x179, confidence
+   node $S/scripts/refkit.mjs grid ref/a.png  # BEST: scale 4.30 -> native ~320x179, confidence
    node $S/scripts/refkit.mjs downsample ref/a.png ref/a_native.png --scale 4.3 --mode mode --offset auto
    ```
    Confidence reads `strong` (lattice strength ≥ .45, SNR ≥ 6): use it. `moderate`: check 100 % crops. `weak`/`none`:
@@ -48,20 +47,19 @@ Builders hit numbers, not adjectives. For each reference, record these:
    `--accents 4` keeps small distinct colours, such as glows or a UI red, that share-weighted k-means drops. Use the
    ramps directly in the page (runs against the shipped engine; `ramps` is `refkit`'s grouping):
    ```js
-   const ref = await (await fetch('ref/palette.json')).json();               // refkit palette --out ref/palette.json
+   const ref = await (await fetch('ref/palette.json')).json();  // refkit palette --out ref/palette.json
    const hex = (/** @type {string} */ h) => parseInt(h.slice(1), 16);
    const ramps = ref.ramps.map((/** @type {any} */ r) => r.colors.map(hex));  // each ramp is sorted dark -> light
    registerPalette('ref', buildPalette({ ramps }));
    ```
-   Measured on a night interior: 32 colours, 49 % in one blue ramp and 25 % near-black. The palette follows the
-   reference's share. That is right for the hue family and coarse for a big mid-tone wall, which got only 2–3 usable
-   steps. Better: take hand-picked anchors per material from these ramps and fill the steps with
+   The palette follows the reference's share: right for the hue family, coarse for a big mid-tone wall (2–3
+   usable steps). Better: take hand-picked anchors per material from these ramps and fill the steps with
    `rampFrom(anchors, steps)`, then add the light × material mix ramps (`style.md`). Check the fit by snapping the
    reference to your palette (`checks.md` §3).
 4. **Value layout and light.** Record the per-cell lightness grid, value planes and style bands:
    ```sh
-   node $S/scripts/refkit.mjs stats ref/a.png --cols 16 --rows 9         # where the light is, as numbers
-   node $S/scripts/look.mjs ref/a_native.png --no-fail                    # value planes, contrast, flat share, hue entropy
+   node $S/scripts/refkit.mjs stats ref/a.png --cols 16 --rows 9  # where the light is, as numbers
+   node $S/scripts/look.mjs ref/a_native.png --no-fail  # value planes, contrast, flat share, hue entropy
    ```
    Note where light pools sit, how many flat steps a pool has, how far apart pools are, and how dark the frame is
    compared with the room.
@@ -77,8 +75,8 @@ lamp's radius and steps.
 output comes before the inputs for `sheet`, after the input for `crop`):
 
 ```sh
-node $S/scripts/refkit.mjs crop shots/v07/a.png shots/v07/a_door.png 200 120 160 90 --scale 4   # <img> <out> x y w h
-node $S/scripts/refkit.mjs sheet shots/cmp.png ref/anchor_native.png shots/v07/a.png --scale 2 --labels   # <out> <img...>
+node $S/scripts/refkit.mjs crop shots/v07/a.png shots/v07/a_door.png 200 120 160 90 --scale 4  # <img> <out> x y w h
+node $S/scripts/refkit.mjs sheet shots/cmp.png ref/anchor_native.png shots/v07/a.png --scale 2 --labels  # <out> <img...>
 ```
 
 | sheet sizing | cell | use |
@@ -120,21 +118,13 @@ the wrong pixel size. Always attach images that show the style, and say they are
   prompts.
 - **Settings that worked:** resolution 1K, png, one image per request, a fixed seed. 16:9, 4:3, 3:2, 1:1 and 9:16
   all locked to a grid. 21:9 never did in three tries: generate 16:9 and crop.
-- **Match the reference's pixel density to the project's internal size** (the worked numbers below are for 640×360). A coarser
-  reference makes a coarser game: builders match its pixel size, so 320-px-wide references produced quarter-detail
-  worlds. Density follows the style input and the wording, not the output size. One scene, `nano-banana-2.1`, 2K:
-
-  | inputs and wording | art px across |
-  |---|---|
-  | text only, "640 x 360 art pixels" asked for | ~320 |
-  | the template below: 4× crops of 320×180, "one quarter of the output size, enlarged 4x" | ~320 (any output size) |
-  | a layout image drawn on a coarser grid, sharp or blurred, plus any style inputs | that coarser grid (it wins) |
-  | three whole 640×360 engine frames ×4, "exact square blocks" wording | ~480 |
-  | **one whole 640×360 engine frame ×4 (2560×1440)**, "Use the attached image as the exact style reference: same detailed pixel-art rendering, pixel density and palette discipline." | **~640** (4.30 px) |
-
-  For 640×360, use the last row at 2K and check that `refkit grid` reads about 4.3 px at 2K (8.6 means ~320). The
-  template below is the 320×180 recipe. `gpt-image-2` from text alone at 1920×1088 also gave ~600 across. To keep
-  a composition that exists only on a coarser grid, use §3.3.
+- **Match the reference's pixel density to the project's internal size.** A coarser reference makes a coarser
+  game: builders match its pixel size. Density follows the style input and the wording, not the output size: 4×
+  crops of 320×180 give about 320 art px across at any output size, and a layout image on a coarser grid wins over
+  every style input. For 640 across, attach ONE whole 640×360 engine frame ×4 with "Use the attached image as the
+  exact style reference: same detailed pixel-art rendering, pixel density and palette discipline." at 2K, and check
+  that `refkit grid` reads about 4.3 px (8.6 means ~320). The template below is the 320×180 recipe. To keep a
+  composition that exists only on a coarser grid, use §3.3.
 
 Prompt template. Keep the style paragraph identical in every request; only the second paragraph changes.
 
@@ -154,11 +144,6 @@ each one, its colour, what it lights>. <background: N flat depth layers fading i
 dark silhouettes of …>. <actor: about 1/N of the frame height>. Palette: <hue families, the one accent>.
 No text, no letters, no UI, no logos.
 ```
-
-What the numbers in the prompt buy:
-- "drawn at one quarter of the output size, enlarged 4x" sets the pixel size;
-- "2 to 4 flat stepped bands" stops airbrushed glows. "No gradients" alone was not enough;
-- a numeric actor size, such as "about 1/20 of the frame height", keeps scale closer.
 
 For a still that is a sheet (character turnaround, prop kit, UI kit), use a flat neutral background with its hex.
 Ask for orthographic views at identical scale, a caption under every element, a TRUE SIZE strip (the sprite at
@@ -222,17 +207,13 @@ Ask for orthographic views at identical scale, a caption under every element, a 
 ## 5. Without a generator
 
 Most jobs have no generator, and none is needed: do not look for a substitute picture.
-- **The plan is the target.** `refkit.mjs plan --template` prints the questions; the filled brief becomes `plan.json`
-  and a blockout (`references/translate.md`, The plan; The blockout). Describe the target in the frame spec as if you
-  had measured it: value range per plane, ramps per material and emitter, the light story, the haze share per plane,
-  what is calm and what is detailed.
-- **Sketch with primitives.** The blockout is the sketch: flat masses on their planes, one key, the lamps. Look at
-  it small, sweep the light (`shot.mjs --vary`), and repeat until the masses and values are right. Then add detail.
-- **A style anchor is optional.** Pick a gallery frame for the ONE property the work needs most (`gallery.md` §2),
-  measure it like any reference (§2), and copy its light behaviour, value planes, pixel density and edge quality,
-  never its subject or colours. Images under `generated/` are model output, not engine renders.
-- **User sketches, photos and screenshots of other media** are authorities for layout and design only. Take
-  proportions from them. Never trace them pixel by pixel.
+- **The plan is the target** (`references/translate.md` §7): describe it in the frame spec as if you had measured
+  it (value range per plane, ramps per material and emitter, the light story, the haze share per plane, what is
+  calm and what is detailed). The blockout is the sketch: look at it small, sweep the light (`shot.mjs --vary`) and
+  repeat until the masses and values are right, then add detail.
+- **A style anchor is optional** (`gallery.md` §2): measure it like any reference (§2) and take its light behaviour,
+  value planes, pixel density and edge quality, never its subject or colours. Images under `generated/` are model
+  output, not engine renders.
 
 ## 6. The ignore list
 
@@ -245,9 +226,8 @@ reference, so builders do not copy defects:
 - **crushed blacks:** generated darks sit at almost pure black (every channel ≤ 14 of 255). Keep the tint and lift
   to your palette's ink;
 - **JPEG-soft or blended colours:** take ramps from flat interiors of shapes, not from edges;
-- **geometry the planes cannot stage:** surfaces that are half in perspective and half face-on, two eye lines in one
-  picture (re-stage them: `references/translate.md`, Perspective becomes planes);
-- **duplicated objects and repeated props;**
+- **geometry the planes cannot stage** (half in perspective and half face-on, two eye lines: re-stage them,
+  `references/translate.md` §5) and **duplicated objects**;
 - **text and fonts:** specimens are not grid-exact. Use them for letterforms only and build a true bitmap font
   (`ui/font.js`);
 - **light painted as soft airbrush glows:** the engine computes light. Take only where light falls and how many

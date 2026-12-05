@@ -10,36 +10,24 @@ motion operators of `references/motion.md` (cycles, states, sprung follow) throu
 the body's PROPERTIES (how many limbs, upright or level, what carries the weight, how it is held), never by what the
 creature is called. Heights are shares of the frame's shorter side; px numbers are as at a 360 px short side unless a
 row says otherwise. Every block below is a worked example on one subject: take the plan and the method, not the
-figure. Frame formats: `references/formats.md`; the light an accent casts: `references/light.md`.
+figure.
 **Start at §0.** It is a complete 30 px person in 20 lines (`createBiped`), then each common job as a small
-change: a work loop at a bench, seated or asleep, a rider, animals, tiny far figures and crowds, the 1× read check,
-any other body (§0.7: squat, stilt-legged, many-legged, mechanical) and depth, joints and held tools (§0.8); views
-and model sheets are §19, cloth and flags §20. Figures that skip it come out as capsule bodies with stick arms, 11–20 px tall, in
-3–4 flat colours: usually the weakest thing on screen. `createBiped` and `createQuadruped` are body plans, not
-characters: every look comes from their options, your ramps and the parts you hang on them.
+change (§0.1–§0.8); views and model sheets are §19, the page a sheet lives on §19.1, cloth and flags §20.
+`createBiped` and `createQuadruped` are body plans, not characters: every look comes from their options, your ramps
+and the parts you hang on them.
 
-**Contents**
-0. [Start here: a figure in five minutes](#0-start-here-a-figure-in-five-minutes) · [work loops](#01-a-work-loop-at-a-bench-or-counter) · [seated, leaning, asleep](#02-seated-leaning-asleep) · [riders](#03-riders-on-a-mount-or-a-vehicle) · [four-legged animals](#04-four-legged-animals) · [tiny figures and crowds](#05-tiny-figures-6-14-px-and-crowds) · [reading at 1×](#06-reading-at-1) · [other bodies](#07-other-bodies-createplan) · [depth, joints, held tools](#08-depth-per-draw-joints-held-tools)
-1. [Size and detail first](#1-size-and-detail-first)
-2. [Silhouette and readability tests](#2-silhouette-and-readability-tests)
-3. [A figure from parts by hand](#3-a-figure-from-parts-by-hand) · [3.1 a 28 px game hero](#31-a-28-px-game-hero)
-4. [The figure kit in depth](#4-the-figure-kit-in-depth)
-5. [Motion numbers relative to height](#5-motion-numbers-relative-to-height)
-6. [Loops, films and crowds](#6-loops-films-and-crowds)
-7. [Game actors: structure, pose bank, springs](#7-game-actors-structure-pose-bank-springs)
-8. [Hand-built sculpt grid](#8-hand-built-sculpt-grid)
-9. [Creatures in a body frame](#9-creatures-in-a-body-frame)
-10. [Secondary motion, swarms, cloth](#10-secondary-motion-swarms-cloth)
-11. [Emissive accents](#11-emissive-accents)
-12. [Timing of common actions](#12-timing-of-common-actions)
-13. [Per-tick no-pop rules](#13-per-tick-no-pop-rules)
-14. [Reference video to numbers](#14-reference-video-to-numbers)
-15. [Gotchas](#15-gotchas)
-16. [Flying creatures: wings and flight paths](#16-flying-creatures-wings-and-flight-paths)
-17. [Metal and glossy materials](#17-metal-and-glossy-materials)
-18. [Soft shadows for figures](#18-soft-shadows-for-figures)
-19. [Views, model sheets, turnarounds, actor boxes](#19-views-model-sheets-turnarounds-actor-boxes)
-20. [Flags, banners, sails, sheets, sashes: wave cloth](#20-flags-banners-sails-sheets-sashes-wave-cloth)
+**Contents:** [0 Start here](#0-start-here-a-figure-in-five-minutes) · [1 Size and detail](#1-size-and-detail-first) ·
+[2 Readability tests](#2-silhouette-and-readability-tests) · [3 A figure by hand](#3-a-figure-from-parts-by-hand) ·
+[4 The figure kit](#4-the-figure-kit-in-depth) · [5 Motion numbers](#5-motion-numbers-relative-to-height) ·
+[6 Loops, films, crowds](#6-loops-films-and-crowds) · [7 Game actors](#7-game-actors-structure-pose-bank-springs) ·
+[8 Sculpt grid](#8-hand-built-sculpt-grid) · [9 Creatures in a body frame](#9-creatures-in-a-body-frame) ·
+[10 Secondary motion, swarms, cloth](#10-secondary-motion-swarms-cloth) · [11 Emissive accents](#11-emissive-accents) ·
+[12 Timing](#12-timing-of-common-actions) · [13 No-pop rules](#13-per-tick-no-pop-rules) ·
+[14 Video to numbers](#14-reference-video-to-numbers) · [15 Gotchas](#15-gotchas) ·
+[16 Flying creatures](#16-flying-creatures-wings-and-flight-paths) ·
+[17 Metal and gloss](#17-metal-and-glossy-materials) · [18 Soft shadows](#18-soft-shadows-for-figures) ·
+[19 Views, model sheets, actor boxes](#19-views-model-sheets-turnarounds-actor-boxes) ·
+[20 Wave cloth](#20-flags-banners-sails-sheets-sashes-wave-cloth)
 
 ## 0. Start here: a figure in five minutes
 
@@ -48,7 +36,7 @@ characters: every look comes from their options, your ramps and the parts you ha
 | the subject | use | section |
 |---|---|---|
 | a person, or anything that stands upright on two legs with arms | `createBiped` | §0 |
-| an animal-headed or masked upright character | `createBiped` + `drawHead` (your own head; `eyes: false` if it draws its own) | §0, §0.8 |
+| an animal-headed or masked upright character | `createBiped` + `drawHead` (your own head) | §0, §0.8 |
 | a four-legged mammal: a dog, a mount, a grazer | `createQuadruped` | §0.4 |
 | a squat body on short folded legs, a hopper | `createPlan` + `GAITS.walk` or `{ table: GAITS.hop, hop: true }` | §0.7 |
 | a small body high on long legs whose ankles bend back (a long-legged strider) | `createPlan`, legs with `bend: -1` | §0.7 |
@@ -57,17 +45,16 @@ characters: every look comes from their options, your ramps and the parts you ha
 | a swarm of small things (sparks, insects, fish) | `createFlock` | §10 |
 | a tentacle, a tail, hanging strands | chains, strands, `createTentacle` | §9, §10 |
 | a figure under 14 px, a crowd | `drawTiny`, `crowdMember` | §0.5 |
-| a light the figure carries (a lamp in the hand, a glowing lens, a torch) | `kind: 'spark'` on the HERO band + `createLightFollower` | §11 |
+| a light the figure carries (a lamp in the hand, a glowing lens) | `kind: 'spark'` on the HERO band + `createLightFollower` | §11 |
 | a long coat, a cape, a robe that hangs and sways | wave cloth panels hung from the shoulders (`pin: 'top'`) | §20 |
-| a model sheet: front, three-quarter, side, back | `pose.yaw` + `turnaroundView` + `sheetEnv` | §19 |
+| a model sheet: front, three-quarter, side, back | `pose.yaw` + `turnaroundView` + `sheetEnv` | §19, §19.1 |
 
-`createBiped` is a body plan on `createFigure` (§4): it places the head, a cap of hair, a nose bump and an eye, the
-torso with garment folds and a hem, arms that reach rest-space hand targets by IK, hands in skin against the sleeve,
-legs that stand, walk, sit, ride or kneel, a contact shadow and an actor box. You choose the proportions, the ramps
-and the garment; it does the joints. A 30 px figure costs about 100 rects and 0.05 ms a frame.
+`createBiped` is a body plan on `createFigure` (§4): a head with a cap of hair, a nose bump and an eye, a torso
+with garment folds and a hem, arms that reach rest-space hand targets by IK, hands in skin, legs that stand, walk,
+sit, ride or kneel, a contact shadow and an actor box. A 30 px figure: about 100 rects, 0.05 ms a frame.
 
 ```js
-// figure.js — a 30 px person from a body plan: breathes, looks round, blinks. draw(r, x, y, T) inside render.
+// figure.js — a 30 px person from a body plan: breathes, looks round, blinks.
 import { createBiped, rampFrom, loopSway, loopBump, loopBlink } from './engine/pixelcore.js';
 
 // PLACEHOLDER ramps, dark → light: take them from the brief and add them to buildPalette({ ramps }).
@@ -82,19 +69,19 @@ export function createPerson() {
   /** @param {any} r renderer (inside render) @param {number} x feet @param {number} y ground row @param {number} T loop s */
   function draw(r, x, y, T) {
     const t = r.time, p = R.pose;
-    p.breath = loopSway(t, T, 2);              // shoulders and head rise and fall 1 px, twice per loop
-    p.look = loopBump(t, T, 1, 0.3, 0.3);      // a look forward once per loop
+    p.breath = loopSway(t, T, 2);  // shoulders and head rise 1 px in a held step, twice per loop
+    p.look = loopBump(t, T, 1, 0.3, 0.3);  // a look forward once per loop
     p.blink = loopBlink(t, T, 3, 2);
-    R.build();                                 // pose → outline, form tones, display list
-    R.draw(r, x, y);                           // figure, eye, contact shadow, actor box 'person'
+    R.build();  // pose → outline, form tones, display list
+    R.draw(r, x, y);  // figure, eye, contact shadow, actor box 'person'
   }
   return { R, draw };
 }
 ```
 
-Wiring: add the four ramps to `buildPalette({ ramps })`; create it once in the scene factory
-(`const person = createPerson()`); in `render(r)` call `person.draw(r, 200, L.floorY, 8)`. Then look at a 4× crop
-(`shot.mjs --box person`) and run the 1× check (§0.6).
+Wiring: the four ramps into `buildPalette({ ramps })`; `const person = createPerson()` once in the scene factory;
+`person.draw(r, 200, L.floorY, 8)` in `render(r)`. Then look at a 4× crop (`shot.mjs --box person`) and run the
+1× check (§0.6).
 
 | option | what it changes | default |
 |---|---|---|
@@ -108,16 +95,18 @@ Wiring: add the four ramps to `buildPalette({ ramps })`; create it once in the s
 | `belt`, `folds` | a dark waist band; 0–4 crease lines on the top | off, 2 |
 | `parts` + `add(fig, J, layer)` | your own parts: hats, packs, tools, capes. `J` holds the joints in rest space (head, neck, shoulders, elbows, hands, feet, hips); layers `'back'`, `'body'`, `'head'`, `'front'` | — |
 | `drawHead(fig, J)` | replaces the head, nose and hair with yours (an animal's head, a helmet, a mask), round `J.headU / headV / headR`; declare its parts with `layer: 'head'`; `eyes: false` when it draws its own eyes | built-in head |
-| `brow` | a colour (the hair's darkest step): a 2 × 1 px brow over each eye, one row clear of it; the face still reads when a strong coloured key flattens the skin (§0.6) | none |
-| `z`, `name`, `shadow`, `light` | depth (`Z.HERO`; other actors `Z.ACTOR`; or per call, §0.8; on a receding floor `room.rowZ(feetY)` and scale `room.rowK(feetY)`, `scenes.md` §8.27), actor-box name (and the round's lit check), contact shadow, direction to the key | |
+| `brow` | a colour (the hair's darkest step): a 2 × 1 px brow over each eye; the face still reads when a coloured key flattens the skin (§0.6) | none |
+| `face` | `true` or `{ lift, eye, white, mouth }`: a lighter face patch under a shallower hair cap, a white beside the eye, a 1 px mouth: a face that reads from 26 px (head 0.3 or more). Under a cap the round may fail it (no eye mark, §0.6) or pass a strip of it: look at the 4× crop | off |
+| `z`, `name`, `shadow`, `light` | depth (`Z.HERO`; other actors `Z.ACTOR`; or per call, §0.8; on a receding floor `room.rowZ(feetY)` and scale `room.rowK(feetY)`, `scenes.md` §8.27), actor-box name (and the round's lit check), contact shadow (on the floor, from the ground row down; `'full'`; `false`), direction to the key | |
 
 **Pose fields** (`R.pose`, set them every frame, then `R.build()`): `legs` (`'stand' | 'walk' | 'sit' | 'ride' |
 'kneel' | 'none'`), `stride` (walk phase: `cycle(t, T, n)`, `loopPath(...).phase` or `stridePhase` in a game),
 `bow` (bend forward at the hips, rad), `lean` (shear for speed), `turn`, `yaw` (a view, §19: front, three-quarter,
 back; NaN = use `turn`), `dx` (sub-pixel x), `bob`, `breath`, `hands` (rest-space targets `[nearU, nearV, farU,
-farV]`; NaN = hang and swing), `look`, `nod`, `blink`, `seat`. `R.draw(r, x, y, z?)` takes a depth per call (§0.8).
-Rest space: u forward, v UP, (0, 0) on the ground between the feet. A game hero with springs and parts that lag the body
-is §3.1; to build a body plan of your own, §3.
+farV]`; NaN = hang and swing), `look`, `nod`, `blink`, `seat`. `R.draw(r, x, y, z?, name?)` takes a depth (§0.8) and a box name (§19) per call.
+Rest space: u forward, v UP, (0, 0) on the ground between the feet. The body rides in WHOLE px (bob, breath,
+`look`), so a small rigid part hung on `J` keeps one silhouette (`smooth: true`: a close-up of 80 px or more).
+A game hero: §3.1; a body plan of your own: §3.
 
 ### 0.1 A work loop at a bench or counter
 
@@ -132,18 +121,18 @@ import { createBiped, createKeyLoop, keyLoopAt, cycle, makeStyle, Z } from './en
 import { SKIN, COAT, CLOTH, HAIR } from './figure.js';
 const R = createBiped({ H: 30, skin: SKIN, top: COAT, over: CLOTH, hair: HAIR, outline: 0x0b0a0e, sleeve: 'short', z: Z.ACTOR,
   parts: { tool: { ramp: CLOTH, layer: 'front' } },
-  add(fig, J, layer) {                       // a tool along the near forearm, past the hand
+  add(fig, J, layer) {  // a tool along the near forearm, past the hand
     if (layer !== 'front') return;
     const du = J.handU[0] - J.elU[0], dv = J.handV[0] - J.elV[0], k = 5 / (Math.hypot(du, dv) || 1);
     fig.capsule(J.handU[0], J.handV[0], J.handU[0] + du * k, J.handV[0] + dv * k, 1, 0.8, fig.part.tool);
   } });
 const WORK = createKeyLoop([
   //  c    nearU nearV farU farV  bow      rest-space px for H = 30 (scale by H / 30)
-  [0.00,   7,   13,   3,   13,   0.30],    // rest
-  [0.18,   6,   15,   2,   15,   0.24],    // anticipation: lift and draw back
-  [0.40,  13,   12.5, 9,   12.5, 0.42],    // the action, covered fast
-  [0.55,  13,   12.5, 9,   12.5, 0.42],    // hold
-  [0.80,   8,   13,   4,   13,   0.32],    // return
+  [0.00,   7,   13,   3,   13,   0.30],  // rest
+  [0.18,   6,   15,   2,   15,   0.24],  // anticipation: lift and draw back
+  [0.40,  13,   12.5, 9,   12.5, 0.42],  // the action, covered fast
+  [0.55,  13,   12.5, 9,   12.5, 0.42],  // hold
+  [0.80,   8,   13,   4,   13,   0.32],  // return
 ]);
 const K = new Float64Array(5);
 const S_COUNTER = makeStyle({ z: Z.ACTOR - 0.03, occ: 255, emis: 0, emisGI: null, outline: null, shade: 'flat' });
@@ -164,23 +153,25 @@ function drawWorker(/** @type {any} */ r, /** @type {number} */ x, /** @type {nu
 - A contact (a strike, a stamp, a set-down) gets a jolt after it: `p.bow += c > 0.4 ? 0.04 * ringPulse((c - 0.4) * T / 2, 8, 0.3) : 0`
   (c = the cycle position, 0.4 the contact key, T / 2 the cycle's length in s; `ringPulse` rings from 1 to 0).
 - Upper body only: `legs: 'none'` skips the legs (cheaper) when a counter, a table or a frame edge hides them.
-- Timing (§12): anticipation ≈ 0.1–0.2 of the cycle, the action 0.1–0.2, holds 0.1–0.3. Give two workers different
-  cycle counts per loop (2 and 3) so they never move in step.
+- Timing (§12): anticipation ≈ 0.1–0.2 of the cycle, the action 0.1–0.2, holds 0.1–0.3; two workers get different
+  cycle counts per loop (2 and 3).
 
 ### 0.2 Seated, leaning, asleep
 
 ```js
 // seated on a stool or bench: the hips at the seat's top, feet forward on the floor
-p.legs = 'sit'; p.seat = 9;                  // seat top, px above the floor
-p.bow = 0.3;                                 // hunched over a table; −0.1 leaning back against a wall
-p.hands[0] = 9; p.hands[1] = 12;             // a hand on the table top; NaN = the arm hangs
-// asleep: eyes shut, head down, slow breathing (2 breaths per 8 s loop reads as sleep, 4 as rest)
-p.blink = 1; p.nod = 0.35; p.breath = loopSway(r.time, 8, 2);
+p.legs = 'sit'; p.seat = 9;  // seat top, px above the floor
+p.bow = 0.3;  // hunched over a table; −0.1 leaning back against a wall
+p.hands[0] = 9; p.hands[1] = 12;  // a hand on the table top; NaN = the arm hangs
+// asleep: eyes shut, head down, slow DEEP breathing (2 breaths per 8 s loop reads as sleep, 4 as rest). × 3: 2 px
+// from out to in; the 1 px breath alone is a FAINT MOVER (record.mjs)
+p.blink = 1; p.nod = 0.35; p.breath = 3 * loopSway(r.time, 8, 2);
 ```
 
 A sleeping or resting animal is `createQuadruped` with `pose.mode = 'curl'` (curled, head tucked, tail round the
-front) or `'lie'` (head up), with `breath` from `loopSway` and one ear flick (`pose.ear = loopBump(t, T, 1, 0.6, 0.06)`)
-and one tail-tip twitch per loop (`pose.tail`). Unrelated cycle counts (2 breaths, 1 flick, 3 blinks) keep it alive.
+front) or `'lie'` (head up), with `breath` from `loopSway` (the back rises in held whole-px steps, 2 px from out to in
+on a small body: under 2 px a breath does not read at 1×) and one ear flick (`pose.ear = loopBump(t, T, 1, 0.6, 0.06)`)
+and one tail-tip twitch per loop (`pose.tail`).
 
 ### 0.3 Riders on a mount or a vehicle
 
@@ -189,13 +180,13 @@ a nearer z (the default `Z.HERO` is nearer than a mount at `Z.ACTOR`), and give 
 from the mount's coat, or they vanish into it.
 
 ```js
-const OUT = 0x0b0a0e, REINS = new Float64Array([9, 9, 7, 10]);   // hands forward at the withers
+const OUT = 0x0b0a0e, REINS = new Float64Array([9, 9, 7, 10]);  // hands forward at the withers
 const mount = createQuadruped({ L: 36, coat: CLOTH, dark: HAIR, legs: 0.62, neck: 0.3, headSize: 0.13, snout: 1.4, tailLen: 0.3, outline: OUT });
-const rider = createBiped({ H: 28, skin: SKIN, top: COAT, legs: HAIR, hair: HAIR, outline: OUT, below: 14 });   // below: grid room for the legs
+const rider = createBiped({ H: 28, skin: SKIN, top: COAT, legs: HAIR, hair: HAIR, outline: OUT, below: 14 });  // below: grid room for the legs
 // render:
 mount.pose.mode = 'walk'; mount.pose.stride = cycle(r.time, T, 3); mount.build(); mount.draw(r, x, groundY);
 rider.pose.legs = 'ride'; rider.pose.bow = 0.1; rider.pose.hands.set(REINS); rider.build();
-rider.draw(r, x - 2, groundY - Math.round(mount.J.backV) + 1);    // the saddle: the top of the back, bobbing
+rider.draw(r, x - 2, groundY - Math.round(mount.J.backV) + 1);  // the saddle: the top of the back, bobbing
 ```
 
 On a vehicle: the root is the seat's point on the vehicle (its frame of reference, so the rider shakes with it),
@@ -206,7 +197,8 @@ targets. Draw the part of the vehicle in front of the rider (a door, a side pane
 
 `createQuadruped({ L, coat, belly, dark, outline, … })`: L is the body length (chest to rump), the top of the back stands
 about 0.8 L high (`J.backV`). Modes: `'stand'`, `'walk'` (with `stride`), `'sit'`, `'lie'`, `'curl'`. Pose fields: `breath`, `ear`
-(0..1 twitch), `tail` (−1..1 swing), `head` (−1 down … 1 up), `look`, `blink`, `turn`, `yaw` (§19), `dx`.
+(0..1 twitch), `tail` (−1..1 swing), `head` (−1 down … 1 up), `look`, `blink`, `turn`, `yaw` (§19), `dx`. It rides in
+whole px as the biped does (option `smooth`).
 
 | look | options |
 |---|---|
@@ -230,7 +222,7 @@ const TINY = [
   { skin: 0xc88a64, hair: 0x2a1c18, top: 0x3c5a74, topLit: 0x6688a0, legs: 0x2a2622 },
   { skin: 0x8a5a3c, hair: 0x14100e, top: 0x9a3424, topLit: 0xd0603a, legs: 0x34302a, carry: 0xc8b88c },
 ];
-const CM = createCrowdMember(), CROWD = { laps: [1, 2], twoWay: true }, STEP = { phase: 0, facing: 1 };   // hoisted
+const CM = createCrowdMember(), CROWD = { laps: [1, 2], twoWay: true }, STEP = { phase: 0, facing: 1 };  // hoisted
 const S_TINY = makeStyle({ z: Z.ACTOR, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
 // render:
 r.batch.style(S_TINY);
@@ -252,42 +244,46 @@ A figure reads when its SHAPE, its VALUES and its SIZE work at 1×, before any d
 
 ```js
 import { figureCheck } from './engine/pixelcore.js';
-const rep = figureCheck(R.fig, { role: 'hero', bg: 0x3c4250 });   // bg: the wall's mid tone behind it
-if (!rep.ok) console.warn(rep.problems.join('\n'));                // e.g. "value separation 0.06 < 0.10 …"
+const rep = figureCheck(R.fig, { role: 'hero', bg: 0x3c4250 });  // bg: the wall's mid tone behind it
+if (!rep.ok) console.warn(rep.problems.join('\n'));
 ```
 
-A face is asked for from `FACE_MIN_H` (24 px) of drawn height up: under it no check wants one, and a figure of 20
-to 23 px is better drawn AT 24 than failed for a face it cannot hold.
+A face is asked for from `FACE_MIN_H` (24 px) of drawn height up: under it no check wants one; draw a figure of 20
+to 23 px AT 24.
 
-| role (`FIGURE_MIN_H`, px at 640 × 360) | minimum drawn height |
+| role (`FIGURE_MIN_H`: px of YOUR frame, whatever its size) | minimum drawn height |
 |---|---|
 | game hero | 24 (16 at 320 × 180) |
-| other actors, enemies, companions | 14 |
+| other actors, enemies, companions, a resting animal | 14 |
 | the subject of a scene, film or poster | 40 |
 | crowd, background walkers | 10 |
 | tiny far figures | 6 |
 | close-up, character sheet | 80 |
 
 `figureCheck` also flags a head under 7 × 7 px (head and hair together, outline included), a head share under 0.22
-between 20 and 40 px, fewer than 4 tones on a figure of 24 px or more, a part of 12+ px in one flat tone (figures of
-24 px or more), and a mean value within 0.10 of the background's. Then the eye tests of §2 (black fill, limbs, 4× crop).
+between 24 and 40 px, fewer than 4 tones on a figure of 24 px or more, a part of 12+ px in one flat tone (not one
+declared `flat: true`, nor a strip under 3 px thick, nor a far limb whose `dim` reaches its mid step, nor what shows
+of a part lying wholly in a nearer part's contact shade, every cell on its ramp's darkest step: a snout seen past
+the back of the head), a mean value
+within 0.10 of the background's, and what the
+VIEW must show (§19: problems that start `view-drawn: `, `limb-split: `, `whole-px: `); `notes` is advice that
+fails nothing.
 
 **Faces and hands at 24–32 px**
 - The face is the skin left in front of a cap of hair: hair over the top and the back of the head, 2+ steps darker
   than the skin. A head mostly covered in hair reads as the back of a head.
 - One eye, 1 × 2 px in the outline colour, at the front of the face, a little below the middle; a nose bump on the
-  silhouette gives the direction. No mouth below 40 px.
-- Hands are skin ellipses at the wrist, at least 3 px across, against a sleeve 2+ steps away in value. A hand on the
-  same value as the sleeve disappears.
-- In a 3/4 view the near arm hangs at the front edge of the torso and the far arm at the back edge; in work poses
-  keep the hands away from the torso so the arms show outside it.
+  silhouette gives the direction. From 26 px `face: true` (§0's table) adds a lighter face patch, a white beside
+  the eye and a mouth: use it wherever a cap, a brim or a coloured light leaves the face a strip of skin.
+- Hands are skin ellipses at the wrist, at least 3 px across, against a sleeve 2+ steps away in value.
+- In a 3/4 view the near arm hangs at the front edge of the torso and the far arm at the back edge.
 - Value plan per figure: neighbouring parts alternate (hair dark / skin light / top mid / legs dark); the figure as
   a whole sits ≥ 0.10 in mean value off the wall behind it, darker on a lit wall, lighter or rim-lit on a dark one.
 
 **Read it on the LIT frame too.** `figureCheck` reads albedo against one colour: under a fire, a lamp or a night key
 it fails good figures and passes bad ones.
 `checkActorsLit` reads the final frame at every box reported with `actorBoxFrom` (every rig drawn with a `name`),
-with the figure's exact silhouette and face. `round.mjs` runs it each round through `__px.figures()` and prints one
+with the figure's exact silhouette and face as it was drawn at that box, and adds the view problems and `notes`. `round.mjs` runs it each round through `__px.figures()` and prints one
 line per actor; in your own code:
 
 ```js
@@ -302,28 +298,26 @@ for (const rep of checkActorsLit(app.renderer.capture('final'), { camX: cam.x, c
 | `edge` | share of the silhouette's edge pixels ≥ 0.08 in luma off the pixel beside them | ≥ 0.55 |
 | `sep` | the figure's median luma against the ring of pixels round its box | ≥ 0.05, or `edge` ≥ 0.75 |
 | `range` | p90 − p10 luma inside the figure: its form and value plan under this light | ≥ 0.1 |
-| `faceMark` | the strongest mark in the face (a pixel under the middle of its face neighbours: eye, brow) | ≥ max(0.15, 0.5 × face luma) |
-| `faceSep` | the face's luma against the hair, collar and top round it | ≥ 0.1 |
+| `faceMark` | the strongest mark in the face (a pixel under the middle of its face neighbours: eye, brow) | ≥ max(0.15, 0.5 × the SKIN's luma; with under 12 px of skin, the whole face's median); from behind: no face test |
+| `faceSep` | how far the hair, collar and top round the face sit from the SKIN's value (median distance in luma, outline px left out; face px on their part's darkest step are line, not skin). A bald head is not asked | ≥ 0.1; else `face: the skin (±0.00) is the same value as the hair and top round it …` |
+| `faceSkin`, `parts[g].range` | px of face in the tone round its strongest mark; p90 − p10 luma inside a part group (≈ 0: one tone) | not judged here: the round fails a head of one value with no eye mark and little skin (`head: … the face is lost`, `checks.md` §1) |
 
-From a script without the page, `figureCheckLit(img, box)` takes any RGBA frame and a box (e.g. `__px.boxes()` at
-`vx, vy`) and separates the figure from the colours round it; `figureMask(fig)` and `faceMask(fig)` (head + `face` panel) make
-it exact.
+From a script without the page, `figureCheckLit(img, box)` takes any RGBA frame and a box (`__px.boxes()` at `vx, vy`)
+and separates the figure from the colours round it; `figureMask(fig)`, `faceMask(fig)` (1 = skin, 2 = a line) and `overMask(fig)` make it exact.
 
-**Per part, per state, over the clip.** One moment and the whole silhouette miss two things: a PART lost against
-what it passes (dark trousers crossing dark props: the legs go, the figure still "reads"), and a state that fails
-only somewhere on the route (a lamp washing the face orange at second 10). `checkActorsLit` (what `__px.figures()`
-returns) therefore also reports `parts: { head, body, legs }`, each `{ px, contrast }`: the group's colour distance
-from what is LOCALLY behind it (`partGroups(fig)` sorts the figure's parts by name; pass `parts: { cape: ['cape'] }`
-for your own groups). `round.mjs` samples it over the still sample and `record.mjs --game` five times a second over
-the clip, per STATE, and names what fails:
+**Per part, per state, over the clip.** One moment of the whole silhouette misses a PART lost against what it
+passes (dark legs crossing dark props) and a state that fails only somewhere on the route. `checkActorsLit` (what
+`__px.figures()` returns) therefore also reports `parts: { head, body, legs }`, each `{ px, contrast }`: the group's
+colour distance from what is LOCALLY behind it (`partGroups(fig)` sorts the parts by name, a plan's limbs, feet,
+snout and head-layer parts by what they are; pass `parts: { cape: ['cape'] }` for your own groups). `round.mjs` samples it over the still sample and `record.mjs --game` five times a second over
+the clip, per STATE, and names what fails (`WARNING: FIGURE OVER THE SAMPLE`):
 
 ```
   figures / clip  hero (exact masks): [run x9] ok; head 0.31, body 0.28, legs 0.07 (lost 67 %) · [idle x4] face 50 %; head 0.12, body 0.30, legs 0.22
-WARNING: FIGURE OVER THE SAMPLE — hero [run]: legs lost in 67 % of its 9 sample(s) (colour distance 0.07 to what is behind it). …
 ```
 
-A part counts as lost in a sample under 0.12 (or with under half of its px showing); the row is open when that is
-over a third of a state's samples (`FIGURE_CLIP` in `scripts/lib/measure.mjs`). Tell the checks the state: `boxes()` rows may carry
+A part is lost in a sample under 0.12 or with under half of its px showing; over a third of a state's samples
+opens the row (`FIGURE_CLIP`). Tell the checks the state: `boxes()` rows may carry
 `state` (or return it from `inspect()` as `<name>: { state }`); without it every sample is one state, `all`.
 
 ```js
@@ -337,37 +331,31 @@ boxes() { return [{ name: 'hero', role: 'hero', state: hero.states.state, ...her
 | `legs` lost in [run] / [walk] | a lighter boot and knee tone, or trousers in a hue the props do not have: `contrastRamp(color, against)` with `against` = the props' tone; lift the walk line 1–2 px off dark prop feet |
 | `head` lost, or `face` in a share of a state | hair two steps off the skin, a shaped hair mass (not a cap the head's width); pass the lamp at a lower level (a day lamp: `cap` .3, `life.md` §2) |
 | `body` lost against a wall of its own colour | a top off the wall's hue, or a rim on the key side (`fig.light` toward the key) |
-| "no masks: a hint" / "parts not measured" | the actor was not reported with `actorBoxFrom` (no figure): the box is cut into thirds and a busy background hides the figure. Report it with its figure |
+| "no masks: a hint" / "parts not measured" | the actor was not reported with `actorBoxFrom` (no figure): the box is cut in three, a hint that thin limbs or a patterned background mislead. Report it with its figure: the exact-mask verdict (`round.mjs`, `record.mjs`, `shot.mjs --at`) decides |
 
 **Faces at 30–40 px under a strong coloured key** (a fire, a lamp, a sunset: the key multiplies every albedo by its
-colour, so skin, hair and a top on the key's hue land on one value). Measured on four 34 px figures at equal distances
-from a warm point light: picked by hue alone 2 of 4 passed (two faces at `faceSep` 0 and 0.03: one blob with the hair); with this
-plan 3 of 4 (0.12–0.30; the farthest, darker-skinned one at 0.07).
+colour, so skin, hair and a top on the key's hue land on one value):
 
 | rule | how |
 |---|---|
 | the top OFF the key's hue, two steps under the skin | a cool or neutral top under a warm key; the key lifts the skin, not the cloth |
-| hair two steps under the skin, any key | the face is the light shape inside a dark cap |
 | the form tones face THE light, not the default upper-left | `R.fig.light(lightX − x, lightY − headY)` before `R.build()` each frame; the lit side of the face is the side toward the fire |
 | an eye and a brow mark | the eye is the outline colour (dark × any light stays dark); `brow: HAIR[0]` adds a 2 × 1 mark one row clear above it |
 | head share 0.28–0.33 for crowd figures | `head: 0.3`; the face keeps ≥ 5 × 5 px of skin |
-| hands as skin, away from the body | 3 px skin ellipses at the wrist, outside the torso's silhouette |
-
-Darker skin under a dim key still needs the brow and the turned form light; `faceMark` scales with the skin's value.
+| skin and top × the light in the palette | `mixRamps([SKIN, TOP], [light])` (`light.md` §14), or lit skin snaps to the light's own ramp |
 
 ### 0.7 Other bodies: createPlan
 
 Anything that is not a person or a four-legged mammal is a plan of numbers: one trunk mass, an optional head, limbs
 in mirrored pairs, a gait table. `createPlan` does the views (§19), the IK, the gait, which limbs go behind the body
 in each view, the eyes and a contact shadow. Every number is rest px (u forward, v up, z across: + is the side nearer
-the camera in profile). It is plumbing, not a character: the look is your masses, ramps, patterns and the parts you
-add.
+the camera in profile).
 
 ```js
 // walker.js — a squat body on short folded legs that walks in place. draw(r, x, y, T) inside render.
 import { createPlan, GAITS, rampFrom, cycle, loopSway } from './engine/pixelcore.js';
 
-// PLACEHOLDER ramps, dark → light: take them from the brief and add them to buildPalette({ ramps }).
+// PLACEHOLDER ramps, dark → light (§0)
 export const HIDE = rampFrom([0x10140a, 0x2a3418, 0x4a5a2a, 0x768a44, 0xa8b870, 0xdce4a8], 7);
 export const PAD = rampFrom([0x2e2a14, 0x6a6236, 0xa69c62, 0xd8d09a, 0xf6f0d0], 6);
 
@@ -375,9 +363,9 @@ export function createWalker() {
   const R = createPlan({
     outline: 0x0b0a0e, name: 'walker',
     body: { ramp: HIDE, v: 30, ru: 28, rv: 21, across: 1.3, tilt: 0.12, pattern: (u, v) => (v < 17 ? 2 : v < 22 ? 1 : 0) },
-    head: { ramp: HIDE, u: 22, v: 12, ru: 17, rv: 14, across: 1.45 },      // from the body centre
-    eyes: { u: 9, v: 12, spread: 12, w: 3, h: 3, glint: 0xf4f0d8 },         // from the head centre, z ± spread
-    limbs: [                                                               // each mirrored to −z: 4 legs
+    head: { ramp: HIDE, u: 22, v: 12, ru: 17, rv: 14, across: 1.45 },  // from the body centre
+    eyes: { u: 9, v: 12, spread: 12, w: 3, h: 3, glint: 0xf4f0d8 },  // from the head centre, z ± spread
+    limbs: [  // each mirrored to −z: 4 legs
       { kind: 'leg', ramp: HIDE, at: [-18, -10, 22], len: [16, 16], bend: 1, r: [10, 6, 4], foot: [14, 4], footRamp: PAD, home: 6 },
       { kind: 'leg', ramp: HIDE, at: [18, -12, 18], len: [11, 11], bend: -1, r: [6, 4.4, 3.6], foot: [8, 3.2], footRamp: PAD, home: 4 },
     ],
@@ -386,43 +374,54 @@ export function createWalker() {
   /** @param {any} r renderer (inside render) @param {number} x @param {number} y ground row @param {number} T loop s */
   function draw(r, x, y, T) {
     const p = R.pose;
-    p.mode = 'walk'; p.stride = cycle(r.time, T, 4);      // 4 strides per loop
+    p.mode = 'walk'; p.stride = cycle(r.time, T, 4);  // 4 strides per loop
     p.breath = loopSway(r.time, T, 2);
-    R.build(); R.draw(r, x, y);                           // figure, eyes, contact shadow, actor box 'walker'
+    R.build(); R.draw(r, x, y);  // figure, eyes, contact shadow, actor box 'walker'
   }
   return { R, draw };
 }
 ```
 
-About 56 px tall (58 at the top of a stride), 11 colours, ~540 rects and ~0.4 ms a frame (one per scene is cheap; a
-crowd of them is not: §0.5). To travel instead of walking in place, move the root by
-`noSlideCycle(halfStride, stance)` px per stride (the feet then never slide).
+About 56 px tall (58 at the top of a stride), 11 colours, ~540 rects and ~0.5 ms a frame. To travel instead of walking in place, move the root by
+`noSlideCycle(halfStride, stance)` px per stride.
 
 | option | what |
 |---|---|
 | `body: { ramp, v, ru, rv, across, tilt, finish, pattern }` | the trunk: an ellipsoid v px up, ru deep (u), rv tall, `across` × ru wide from the front (1.3–1.5 squat, 0.9–1 narrow) |
-| `head: { ramp, u, v, ru, rv, across, neck, snout }` | from the body centre; `neck` a radius (a capsule from the body), `snout: { len, r, drop, ramp }` a bill, a muzzle, a beak |
-| `eyes: { u, v, spread, w, h, color, glint, emis, emisGI }` | on the head; `spread` 0 = one centre eye (a lens); each eye shows while its spot faces the camera; `emis` glows, `emisGI` (default 0) keeps a lens from lighting the room |
-| `limbs[]: { kind, at, len, bend, r, ramp, foot, hand, splay, home, extend, caps, pair, finish, footRamp }` | `kind 'leg'` plants a foot, `'arm'` reaches `pose.hands` (2 numbers per arm, rest space; NaN hangs and swings); `bend` +1 knee forward, −1 an ankle or elbow that points back; `splay` puts the foot further out in z (spider and insect legs); `extend` lets the fore part telescope (nested tubes with `trim` collars); `caps` a knee cap in `trim` |
-| `gait: { table, stance, halfStride, lift, bob, hop }` | instances run near, far, near, far …, the GAITS order (`walk`: 4 legs, `tripod`: 6, `tetrapod`: 8); `hop: true` lifts the whole body in the swing |
-| `trim`, `parts` + `add(fig, J, layer)`, `light`, `z`, `name`, `shadow`, `size` | as for the biped; `J.bodyU/V`, `J.headU/V`, per limb instance `J.hipU/V/Z`, `J.jointU/V`, `J.tipU/V/Z` |
+| `head: { ramp, u, v, ru, rv, across, neck, snout }` | from the body centre; `neck` a radius or `{ r, bend }` (px it bows along u; `[b1, b2]` an S); `snout: { len, r, drop, ramp, front }` a bill, a muzzle: toward the front its tip hangs under the eye line (`front` 0.35 of len; 0 = an end-on capsule), from behind it is drawn behind the head (part `snoutB`) |
+| `eyes: { u, v, spread, w, h, color, glint, emis, emisGI }` | on the head: keep `spread + w / 2 <= head.ru × head.across − 1` (inside its outline) and clear of the snout. `spread` 0 = one centre eye (a lens); each eye shows while its spot faces the camera; `emis` glows, `emisGI` (default 0) keeps a lens from lighting the room |
+| `limbs[]: { kind, at, len, bend, r, ramp, foot, hand, splay, home, far, extend, caps, pair, finish, footRamp }` | `kind 'leg'` plants a foot, `'arm'` reaches `pose.hands` (2 numbers per arm, rest space; NaN hangs and swings); `bend` +1 knee forward, −1 an ankle or elbow that points back; `foot: [len, r, across]`, `across` = its px width from the front and back (default from `r` and `len`; without a width a foot there is an ankle-wide dot); `home` a number or `[near, far]`; `far: { dim, ramp }` the far-side limb, a pair's twin or an unpaired limb at −z (`dim` 2 when the joint radius `r[1]` is under 3 px, else 1: thin limbs that cross need two steps or another hue; §4); `splay` puts the foot further out in z; `extend` lets the fore part telescope (nested tubes with `trim` collars); `caps` a knee cap in `trim`. Parts of limb k: `limb<k>`, `limb<k>B` (the far twin), on a thin or `far` pair `limb<k>M` (behind the body without being the far one); `foot<k>`, `foot<k>B` with `footRamp` |
+| `gait: { table, stance, halfStride, lift, bob, hop, stagger, smooth }` | instances run near, far, near, far …, the GAITS order (`walk`: 4 legs, `tripod`: 6, `tetrapod`: 8); `hop: true` lifts the whole body in the swing; `stagger`: px the near foot stands ahead and the far one behind at rest (the foot's radius; 0 = side by side, the far leg hidden in profile). The body rides in WHOLE px (bob, breath, crouch, hop, look, feet), so `J` anchors and the small rigid parts hung on them at whole-px offsets keep one silhouette; `smooth: true` turns that off (a body of 80 px or more; under it the figure check reports it) |
+| `trim`, `parts` + `add(fig, J, layer)`, `light`, `z`, `name`, `shadow`, `size`, `scale` | as for the biped; `J.bodyU/V`, `J.headU/V`, per limb instance `J.hipU/V/Z`, `J.jointU/V`, `J.tipU/V/Z`; `scale` multiplies every rest number (patterns keep the unscaled u, v) |
 
-**Pose** (`R.pose`): `mode` `'stand' | 'walk' | 'crouch'`, `stride`, `yaw` or `turn`, `breath`, `bob`, `crouch` (0..1,
-the body drops 30 % of its height), `look` (head forward px), `nod`, `blink`, `hands`, `lean`, `dx`, `sy`.
+**Pose** (`R.pose`): `mode` `'stand' | 'walk' | 'crouch'`, `stride`, `halfStride`, `lift` (px a swinging foot rises;
+NaN = the gait's), `feet` (two numbers per LEG instance, near, far, near, far: u from the foot's rest place and v
+above the ground; NaN = the mode places it. A one-leg rest: `feet[2] = 0; feet[3] = 12`), `yaw` or `turn`, `breath`,
+`bob`, `crouch` (0..1, the body drops 30 % of its height), `look` (head forward px), `nod`, `blink`, `hands`, `swing`
+(arm swing while walking, rad), `lean`, `dx`, `sy`.
 
 | a body like | the numbers that make it |
 |---|---|
 | squat, folded legs (above) | wide body `across` 1.3, big head merged into it, hind legs thick (`r[0]` ≈ 0.35 × body rv) with `bend: 1`, short forelegs `bend: -1`, long feet; eye bumps added on the head layer |
-| a small body on long legs | `body.v` ≈ 2.5 × body rv, one leg pair `len` ≈ 0.42 × body.v each, `bend: -1` (the ankle points back), thin shank `r [4.6, 2.2, 1.7]`, `neck` + `snout`; `GAITS.biped`, `lift` 0.1 × leg length |
+| a small body on long legs | `body.v` ≈ 2.5 × body rv, one leg pair `len` ≈ 0.42 × body.v each, `bend: -1` (the ankle points back), thin shank `r [4.6, 2.2, 1.7]`, `foot: [10, 1.7]` (about 6 px across from the front), `neck` + `snout`; `GAITS.biped`, `lift` 0.1 × leg length |
 | six legs round a shell | three leg pairs at u = +15 / 0 / −15, `splay` 12, `home` +12 / 0 / −12, front and middle `bend: 1`, rear `bend: -1`; `GAITS.tripod` |
 | a machine | the same with `finish: 'metal'` and a 7-step ramp (`base: 3`), `trim` for caps and collars, a lens `eyes: { spread: 0, emis: 110 }`, an arm with `extend` |
 
-- **Views:** set `R.pose.yaw` (§19). Limbs go behind or in front of the body by their depth in that view (from the
-  front the hind legs go behind, from the back the forelegs); the head goes behind the body from the back.
-- **Parts on the back** (a shell, a pack, a tail fan, a vent): in `add`, draw them in the `'back'` layer, and in the
-  `'front'` layer when `fig.front < -0.2` (seen from behind they are in front): `if (layer !== (fig.front < -0.2 ? 'front' : 'back')) return;`.
-- **Pattern** (`pattern(u, v)`): rest coordinates; on a front view u stays on the screen's horizontal (no 1 px combs).
-  Spots and plates at 2–3 scales (a big patch, a small fleck) beat one noise.
+- **Views:** set `R.pose.yaw` (§19). Limbs go behind or in front of the body by their depth in that view; from the back
+  the head goes behind the body and the snout behind the head.
+- **Draw order** of one build, later over earlier: `add 'back'` → limbs behind the body → [neck, head, snout,
+  `add 'head'`, when the head is behind the body] → body → `add 'body'` → [the same, when the head is in front] →
+  limbs in front → `add 'front'`. Inside one `add` call later shapes cover earlier ones.
+- **Parts on the back** (a shell, a pack, a tail fan): in `add`, draw them in the `'back'` layer, and in the
+  `'front'` layer when `fig.front < -0.2`: `if (layer !== (fig.front < -0.2 ? 'front' : 'back')) return;`.
+  Wrap every ellipse or poly of yours in `fig.solid(k)` (§19), on the centre line too: without it a part is 0–1 px
+  wide from the front and back, and one on the back has NO px from behind (`figureCheck(…).notes` names one at a
+  `fig.z(±w)` with px left: see the back cell).
+- **Pattern** (`pattern(u, v)`): rest coordinates; on a front view u stays on the screen's horizontal (no 1 px combs;
+  a part at `fig.z()`: §4).
+  Its steps are ADDED to the form tone and clamp at the ramp's ends: on the shade side, already at step 1 or 0, a −1
+  or −2 mark fades or vanishes. Give it room (`base: 3` on 5–6 colours, `base: 4` on 8) or draw the marks as a
+  darker part on top. Spots and plates at 2–3 scales (a big patch, a small fleck) beat one noise.
 
 ### 0.8 Depth per draw, joints, held tools
 
@@ -432,7 +431,7 @@ that circles a post, a fire or a table passes behind and in front of it with one
 ```js
 // an actor circling a prop drawn at Z.PROP: behind it on the far half of the circle, in front on the near half
 const a = (r.time / T) * Math.PI * 2, x = cx + Math.cos(a) * 40;
-R.pose.yaw = Math.sin(a) > 0 ? VIEWS.threeQuarterBack : VIEWS.threeQuarter;   // facing along the path
+R.pose.yaw = Math.sin(a) > 0 ? VIEWS.threeQuarterBack : VIEWS.threeQuarter;  // facing along the path
 R.pose.turn = Math.sin(a) > 0 ? 1 : -1;
 R.build();
 R.draw(r, x, floorY, Math.sin(a) > 0 ? Z.PROP + 0.01 : Z.PROP - 0.01);
@@ -469,8 +468,9 @@ Decide the height H of every figure before you draw it, as a share of the frame 
 | ambient life (birds, fish, insects, sparks with a will) | 2–8 px | 3–10 px |
 | close-up, character sheet, turnaround | — | 80–180 px (40–60 % of the frame) |
 
-At 480×270 multiply the px by 0.75, at 320×180 by 0.5 — except the game hero, which stays 16–24 px at 320×180 (a
-bigger share: below 16 px it cannot carry a face, 4 tones per part and things that lag the body). A game hero stays small so the world reads around it; then the frame
+At 480×270 multiply the px by 0.75, at 320×180 by 0.5, never under the floors of §0.6, which are px of your own
+frame whatever its size (a body plan 14, a face 24) — except the game hero, which stays 16–24 px at 320×180. A game
+hero stays small so the world reads around it; then the frame
 needs a bigger creature or prop somewhere to carry detail. Small does not mean simple: a 28 px hero still has 4–5
 tones per part, a head ≥ 30 % of H, and 2–3 things that lag the body (ears, a sash, a tail, a strap) — §3.1. In a scene with no player, size the subject from the
 right-hand column. Props are sized from H (a door ≈ 1.3 H, a cup ≈ 0.08 H), never by eye.
@@ -486,14 +486,11 @@ it is roughly materials × ramp steps:
 | 48–100 px | `createFigure`, patterns at 2 scales, eyes and accents drawn on top | 2–8 | 5–7 | 14–36 | 12–25, joined masses | eye with a highlight px | 4+; every lock, tuft or strap swings on its own phase |
 | ≥ 100 px | `createFigure` for the masses + batch primitives on top for plates, seams, rivets, flecks | 3–8 | 5–8 | 20–40 | 25+ | as above | strand banks, chains, cloth |
 
-Measured on three test figures: a 35 px goat, 2 materials, 9 colours, 5 tones per
-part; a 60 px person, 8 materials, 33–35 colours; a 92 px shaggy beast, 4 materials, 15 colours, 6 tones per part.
-
-How the detail is built at the big end (measured on the gallery creature close-ups): every mass has form from the light
+How the detail is built at the big end: every mass has form from the light
 (a lit band, a mid, a shadow band and a core shadow, a 1 px rim under light-facing edges); material texture at 2–3
 scales (big tone patches, mid clumps, small marks: flecks, rivets, stitch lines); clustered growth drawn dark mass →
 clumps over their own shadow → lit crowns → flecks; hanging strands each on its own swing; one emissive accent that is
-a real light (§11); far-side limbs one or two steps darker; joints as rounder, lighter caps.
+a real light (§11); far-side limbs two steps darker where they are thin (joint radius under 3 px), one where thick (§4, `dim`); joints as rounder, lighter caps.
 
 ## 2. Silhouette and readability tests
 
@@ -506,15 +503,11 @@ the rest needs eyes:
 |---|---|---|
 | black fill | draw the display list in one colour: `fig.G.list` through `drawDisplayList(b, fig.G.list, x, y, BLACK)` with `BLACK = fig.colors.map(() => 0)` | kind (person / animal / machine), facing and action read from the shape alone |
 | limbs | the same black fill, mid stride and mid gesture | arms and legs show OUTSIDE the body on at least one side; a limb inside the body vanishes: move it or give it a seam |
-| head | `fig.stats()` and a 4× crop | head ≥ 7–8 px wide and tall at H ≥ 24; ≥ 30 % of H for a cute or small figure |
-| value separation | luminance of a 3 px ring around the figure minus the figure, in the `final` view | ≥ 0.10 either way; a coat at the wall's value is a stick drawing |
-| detail | `fig.stats()` against the §1 table | colours and tones in the row of its height; no part a single flat tone above 24 px |
 | motion | `record.mjs --frames`, 4× crops of 8 frames in one `refkit.mjs sheet` | planted feet still, no pop > the §13 bands, nothing still > 20 ticks |
 | 1× read | the full frame at 1×, then at 0.5× | you can tell what it is doing; the accent finds it in the dark |
 
 - **One 1 px dark outline around the union** (createFigure does it). World art has none. Above 32 px the lit side of
   the outline turns to the part's darkest step (selective outline), which keeps big figures from looking cut out.
-- **Faces under 30 px**: one eye pixel or a 2×2 accent, a nose only as a bump on the silhouette, no mouth (§0.6). Hit-flash only the interior.
 - **Angled props** (staffs, poles) snap to 45° steps below 30 px.
 - **Tiny flyers through `r.fx`**: batch primitives cast depth-offset sun shadows of (z_receiver − z_caster) ·
   `sun.shadowLength` px (≈ 16 px from ACTOR onto WALL at the default 90): rods on the wall behind small things.
@@ -525,11 +518,10 @@ the rest needs eyes:
 a light direction (lit band, shadow band, core shadow, rim), a dark seam where a part in front meets one behind,
 occlusion under parts in front, and rest-space patterns. The scene light still comes from the engine on top.
 `createWalk` / `walkAt` give feet and body bob for a stride phase; `loopPath` walks a stretch and back with whole
-stride cycles and narrowed turns; `loopSway` / `loopBlink` / `loopBump` give idle life. All are pure functions of t, so
-the same code runs in a game, a film replayed from 0 and a seamless loop.
+stride cycles and narrowed turns; `loopSway` / `loopBlink` / `loopBump` give idle life.
 
-The module below is complete: a 44 px figure that walks a stretch, idles, turns, blinks, breathes and carries one small
-light. Copy it, then change parts, proportions and ramps for the brief.
+The module below is complete (44 px: it walks a stretch, idles, turns, blinks, breathes and carries a small light):
+copy it, then change parts, proportions and ramps for the brief.
 
 ```js
 // person.js — one figure from parts: walks a stretch and back, idles at each end, blinks, carries a small light.
@@ -539,27 +531,27 @@ import {
   loopSway, loopBlink, loopBump,
 } from './engine/pixelcore.js';
 
-// PLACEHOLDER ramps, dark → light: take materials from the brief; pass them to buildPalette({ ramps }).
+// PLACEHOLDER ramps, dark → light (§0)
 export const COAT = rampFrom([0x1a1820, 0x3c3644, 0x6a5e6e, 0xa496a0, 0xdcd0d4], 6);
 export const SKIN = rampFrom([0x2a1810, 0x7a4a34, 0xc08a68, 0xf0c8a4], 5);
 export const BOOT = rampFrom([0x0c0a0c, 0x2a2228, 0x4a3e44], 3);
 export const GLOW = rampFrom([0xa05a28, 0xf0b060, 0xfff4dc], 3);
 const OUTLINE = 0x0c0a10;
 
-const S_FIG = makeStyle({ z: Z.HERO, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });   // occ 0: see §4
+const S_FIG = makeStyle({ z: Z.HERO, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });  // occ 0: see §4
 const S_EYE = makeStyle({ z: Z.HERO - 0.004, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
 const S_GLOW = makeStyle({ z: Z.HERO - 0.004, occ: 0, emis: 200, emisGI: 120, outline: null, shade: 'flat' });
-const LIGHT = { x: 0, y: 0, color: hexToLinear(GLOW[1]), intensity: 0.9, radius: 48, kind: 'spark' };   // weak on HERO
+const LIGHT = { x: 0, y: 0, color: hexToLinear(GLOW[1]), intensity: 0.9, radius: 48, kind: 'spark' };  // weak on HERO
 
 /** @param {{ x0: number, x1: number, floorY: number, T: number, H?: number }} o */
 export function createPerson(o) {
-  const H = o.H ?? 44;                                  // standing height, px: every number below is a fraction of H
+  const H = o.H ?? 44;  // standing height, px: every number below is a fraction of H
   const fig = createFigure({
     size: [Math.ceil(H * 1.2), Math.ceil(H * 1.3)], outline: OUTLINE, light: [-0.6, -0.8],
-    parts: {                                            // BACK → FRONT
-      armFar: { ramp: COAT, dim: 1 }, legFar: { ramp: COAT, dim: 2 }, bootFar: { ramp: BOOT },
-      legNear: { ramp: COAT, dim: 1 }, bootNear: { ramp: BOOT },
-      coat: { ramp: COAT, pattern: (u, v) => (v < H * 0.4 ? -1 : 0) },   // a darker skirt band (rest space)
+    parts: {  // BACK → FRONT
+      armFar: { ramp: COAT, dim: 1 }, legFar: { ramp: COAT, dim: 2 }, bootFar: { ramp: BOOT },  // thin legs: 2 steps apart
+      legNear: { ramp: COAT }, bootNear: { ramp: BOOT },
+      coat: { ramp: COAT, pattern: (u, v) => (v < H * 0.4 ? -1 : 0) },  // a darker skirt band (rest space)
       hood: { ramp: COAT }, head: { ramp: SKIN },
       armNear: { ramp: COAT }, hand: { ramp: SKIN },
     },
@@ -575,13 +567,13 @@ export function createPerson(o) {
   function pose(t) {
     loopPath(path, t, o.T, { x0: o.x0, x1: o.x1, pingpong: true, walk: 0.35, cycleLen: H * 0.62, stance: W.stance });
     W.halfStride = path.halfStride; walkAt(W, path.phase);
-    const k = path.moving ? 1 : Math.max(0, 1 - path.still / 0.3);     // 1 walking … 0 standing, eased
+    const k = path.moving ? 1 : Math.max(0, 1 - path.still / 0.3);  // 1 walking … 0 standing, eased
     const breath = loopSway(t, o.T, 3), look = loopBump(t, o.T, 2, 0.3, 0.2);
     x = path.x;
     POSE.turn = path.turn; POSE.dx = x - Math.round(x); POSE.shear = 0.06 * k; POSE.sy = 1 + 0.01 * breath * (1 - k);
     fig.begin(POSE);
     const bob = W.body * k, swing = Math.cos(path.phase * 6.2832) * 0.45 * k;
-    for (let i = 1; i >= 0; i--) {                       // far leg first, then near
+    for (let i = 1; i >= 0; i--) {  // far leg first, then near
       const fu = W.u[i] * k + (i ? -1.5 : 1.5) * (1 - k);
       fig.limb(i ? -1 : 1, hipV + bob, fu, W.v[i] * k + 2, legL, legL, 1, H * 0.06, H * 0.05, H * 0.045, i ? P.legFar : P.legNear);
       fig.capsule(fig.joint.eu - 0.5, fig.joint.ev - 0.5, fig.joint.eu + H * 0.08, fig.joint.ev - 1, H * 0.045, H * 0.04, i ? P.bootFar : P.bootNear);
@@ -589,14 +581,14 @@ export function createPerson(o) {
     // arms swing opposite to the leg on their side and show OUTSIDE the coat at the ends of the swing
     fig.limb(-H * 0.1, shV + bob, -H * 0.1 + 2 * armL * Math.sin(swing), shV + bob - 2 * armL * Math.cos(swing), armL, armL, -1, H * 0.05, H * 0.045, H * 0.04, P.armFar);
     for (let i = 0; i < 4; i++) CVb[i] = CV[i] + bob;
-    fig.poly(CU, CVb, 4, P.coat);                                                    // body: one soft mass
-    fig.capsule(-H * 0.07, H * 0.84 + bob, -H * 0.02, H * 0.92 + bob, H * 0.12, H * 0.1, P.hood);   // behind the face
+    fig.poly(CU, CVb, 4, P.coat);  // body: one soft mass
+    fig.capsule(-H * 0.07, H * 0.84 + bob, -H * 0.02, H * 0.92 + bob, H * 0.12, H * 0.1, P.hood);  // behind the face
     fig.ellipse(H * 0.03, H * 0.86 + bob + 0.4 * breath, H * 0.1, H * 0.11, P.head);
     const nu = H * 0.09 + 2 * armL * Math.sin(-swing), nv = shV + bob - 2 * armL * Math.cos(swing);
     fig.limb(H * 0.09, shV + bob, nu, nv, armL, armL, -1, H * 0.055, H * 0.05, H * 0.045, P.armNear);
     fig.capsule(fig.joint.eu, fig.joint.ev, fig.joint.eu + 0.5, fig.joint.ev - 1, H * 0.045, H * 0.04, P.hand);
     fig.finish();
-    fig.at(fig.joint.eu + 1, fig.joint.ev - 3, A); handX = A[0]; handY = A[1];   // the carried light, root-relative
+    fig.at(fig.joint.eu + 1, fig.joint.ev - 3, A); handX = A[0]; handY = A[1];  // the carried light, root-relative
     fig.at(H * 0.09 + look * 0.5, H * 0.87 + bob, A); eyeX = Math.floor(A[0]); eyeY = Math.floor(A[1]);
     blink = loopBlink(t, o.T, 7, 2);
   }
@@ -604,71 +596,57 @@ export function createPerson(o) {
   /** @param {any} r renderer (inside scene.render) */
   function draw(r) {
     const rx = Math.round(x), b = r.batch;
-    b.style(S_FIG); fig.draw(b, rx, o.floorY);                  // ONE rounded root for every part
+    b.style(S_FIG); fig.draw(b, rx, o.floorY);  // ONE rounded root for every part
     b.style(S_EYE); if (!blink) b.rect(rx + eyeX, o.floorY + eyeY, 1, 2, OUTLINE);
     b.style(S_GLOW); b.rect(Math.round(rx + handX) - 1, Math.round(o.floorY + handY) - 1, 2, 3, GLOW[2]);
-    LIGHT.x = rx + handX; LIGHT.y = o.floorY + handY; r.addLight(LIGHT);   // one accent = one real light
+    LIGHT.x = rx + handX; LIGHT.y = o.floorY + handY; r.addLight(LIGHT);  // one accent = one real light
   }
   return { pose, draw, fig };
 }
 ```
 
-Wiring in the starter's `main.js`: import `{ createPerson, COAT, SKIN, BOOT, GLOW }`, add the four ramps to
-`buildPalette({ ramps })` (a colour missing from the palette snaps to a neighbour), create it once in the scene factory
+Wiring: import `{ createPerson, COAT, SKIN, BOOT, GLOW }`, add the four ramps to
+`buildPalette({ ramps })` (a colour missing from it snaps to a neighbour), create it once in the scene factory
 (`const person = createPerson({ x0: 80, x1: 300, floorY: L.floorY, T: 8 })`) and in `render(r)` call
 `person.pose(r.time); person.draw(r);`. For a game, feed `pose` your own phase and position instead of `loopPath`
-(§7). Then run the §2 tests and look at 4× crops of 8 frames.
-
-Ten-minute checklist: H from §1 · parts back → front, 3–6 ramp steps each · a near and a far copy of paired limbs (far
-`dim: 1–2`) · one pattern that breaks the biggest part · eye and one accent drawn on top · walk + idle + blink ·
-`fig.stats()` in the §1 row · black-fill test.
+(§7). Then run the §2 tests, `figureCheck(person.fig, { pairs: [['legNear', 'legFar']] })` (a figure built by hand
+names its thin limb pairs, or nothing measures them: `limb-split`, §19), and look at 4× crops of 8 frames.
 
 ### 3.1 A 28 px game hero
 
 **The short path: `createHero`** (`anim/states.js`): a `createBiped` with game states, a face and a cloth tail, driven
-by the controller's anim record. A hero that shows one walk frame for every state is the weakest thing in a game frame.
+by the controller's anim record.
 
 ```js
 // hero: the short path. ctl = createPlatformer's hero: ctl.anim = { x, y (feet), vx, vy, facing, grounded, state }
 const hero = createHero({ H: 30, skin: SKIN, top: COAT, legs: CLOTH, hair: HAIR, outline: INK, face: true, name: 'hero',
-  cloth: { joint: 'neck', color: 0xe07020, against: 0xf0e6d0 } });        // a scarf pushed off what is behind it
+  cloth: { joint: 'neck', color: 0xe07020, against: 0xf0e6d0 } });  // a scarf pushed off what is behind it
 hero.reset(ctl.anim.x, ctl.anim.y);
-function tick(dt) { hero.update(dt, ctl.anim, wind.sample); }            // each fixed tick, after ctl.update(dt, input)
-function draw(r) { hero.draw(r); }                                        // cloth behind, the figure, the knot
-const rep = figureCheck(hero.R.fig, { role: 'hero', marks: hero.R.faceMarks });   // rep.face, rep.problems
+function tick(dt) { hero.update(dt, ctl.anim, wind.sample); }  // each fixed tick, after ctl.update(dt, input)
+function draw(r) { hero.draw(r); }  // cloth behind, the figure, the knot
+const rep = figureCheck(hero.R.fig, { role: 'hero', marks: hero.R.faceMarks });  // rep.face, rep.problems
 ```
 
 - **States** (`hero.states.state`, `POSE_STATES`): idle (breath, blink), run (a flight phase, bent arms that pump),
   anticipate (a crouch on the launch floor), rise / apex / fall (one air pose eased by `vy`: knee up, tuck, legs
   reaching), land (a squash scaled by the fall speed), climb (the BACK to the camera, hands and feet alternating).
   `createStates(R, o)` drives any biped of yours; `S.pose('apex', 0)` holds one pose for a sheet.
-- **Face**: `face: true | { lift, eye, white, mouth }` on `createBiped`: a lighter face patch under a shallower hair
-  cap, a white behind the pupil, a 1 px mouth. It reads best in profile at 26–32 px; check it on the lit frame.
+- **Face**: `face: true` (§0's table) reads best in profile at 26–32 px; check it on the lit frame.
 - **Cloth**: `cloth` = `createClothTail` options: a verlet ribbon on a joint (`neck | head | chest | hip | shoulder |
   hand`), fed the scene's wind. `color + against` builds its ramp with `contrastRamp`, at least 0.25 off the colour
-  behind it (a cream scarf on cream clouds vanishes). Wave-cloth panels, flags and coats: §20; strands: §10.
-- **Checks**: `figureCheckLit(img, box, { role: 'hero' })` adds the face test (the round runs it for a `boxes()` row
-  with `role: 'hero'`); head, body and legs are measured against what they pass, per state over the clip (§0.6:
-  give the row `state: hero.states.state`); `ribbonCheckLit` measures a tail against what is behind it; `figureCover` + `occlusionOverClip`
+  behind it. Wave-cloth panels, flags and coats: §20; strands: §10.
+- **Checks**: a `boxes()` row with `role: 'hero'` gets the face test (`figureCheckLit(img, box, { role: 'hero' })`),
+  and with `state: hero.states.state` its head, body and legs are measured per state over the clip (§0.6); `ribbonCheckLit` measures a tail against what is behind it; `figureCover` + `occlusionOverClip`
   (or `createOcclusionMeter`) report a hero hidden behind nearer layers ("hidden for 1.2 s from frame 10"); the
   pilot's route lint catches a standing hop (`framework.md` §10.5).
 
 **By hand**, for a body `createBiped` does not cover (ears, a tail, a sash): the same kit at game size, driven by a
-controller instead of `loopPath`. The controller publishes an anim record each
-tick (feet position, velocity, grounded, facing); the rig reads it and never writes back (§7). What makes a small hero
-look made rather than placeholder, and what each piece costs:
-
-| piece | tool | cost per tick |
-|---|---|---|
-| one outline, 4–5 tones per part, seams | `createFigure` (11 parts) | ≈ 150 rects (max 185), ≈ 0.07 ms with everything below |
-| a head ≥ 30 % of H, the body kept round through a turn | `ellipse` + `fig.solid(0.8)` (§4) | — |
-| stride with planted feet, tucked legs in the air | `createWalk` + `stridePhase` (distance-driven) | — |
-| squash on landing, stretch on takeoff | one spring, kicked on the grounded edge | 1 spring |
-| ears that trail speed and flick on landings | one angle spring, target = speed · 0.012 | 1 spring |
-| a tail that sways and lifts on a fall | one spring + a slow sine | 1 spring |
-| sash ends that stream back and swing on stops | `createStrandBank` (2 strands) with wind = −vx · 9 | 2 pendulums |
-| a soft contact shadow that shrinks with the jump | `contactShadow` (§18) | 3 fx ellipses |
-| a box scripts can crop | `actorBoxFrom` (§19) | — |
+controller's anim record instead of `loopPath` (§7). What makes a small hero look made rather than placeholder, in the module below (≈ 150 rects, 185 at most, and ≈ 0.07 ms a tick in all): one
+outline with 4–5 tones per part and seams (`createFigure`, 11 parts); a head ≥ 30 % of H and a body kept round through
+a turn (`fig.solid(0.8)`, §4); a distance-driven stride with planted feet (`createWalk` + `stridePhase`), legs tucked
+in the air; one spring each for the squash on landing, ears that trail speed and a tail that lifts on a fall; sash
+ends that stream back (`createStrandBank`); a contact shadow that shrinks with the jump (`contactShadow`, §18: 4 fx
+rows); a box scripts can crop (`actorBoxFrom`, §19).
 
 ```js
 // hero.js — a 28 px game hero from parts: ears, a sash and a tail that lag the body; run, jump, fall and land poses
@@ -678,7 +656,7 @@ import {
   createSpring, springStep, springKick, createStrandBank, strandStep, strandTip, contactShadow, actorBoxFrom,
 } from './engine/pixelcore.js';
 
-// PLACEHOLDER ramps, dark → light: take materials from the brief; pass them to buildPalette({ ramps }).
+// PLACEHOLDER ramps, dark → light (§0)
 export const FUR = rampFrom([0x1c1418, 0x4a3430, 0x8a6450, 0xc89a74, 0xf0d4b0], 5);
 export const TUNIC = rampFrom([0x101820, 0x243a4c, 0x3e6278, 0x6a94a8, 0xa8c8d4], 5);
 export const SASH = rampFrom([0x2a0c0c, 0x6c1e18, 0xb43c24, 0xec7a40], 4);
@@ -688,13 +666,13 @@ const S_EYE = makeStyle({ z: Z.HERO - 0.004, occ: 0, emis: 0, emisGI: null, outl
 
 /** @param {{ H?: number }} [o] */
 export function createHero(o = {}) {
-  const H = o.H ?? 28;                                   // every number below is a fraction of H
+  const H = o.H ?? 28;  // every number below is a fraction of H
   const fig = createFigure({
     size: [Math.ceil(H * 2), Math.ceil(H * 1.8)], outline: OUT, light: [-0.6, -0.8],
-    parts: {                                             // BACK → FRONT
+    parts: {  // BACK → FRONT
       earFar: { ramp: FUR, dim: 1 }, tail: { ramp: FUR, pattern: (u) => (u < -H * 0.33 ? 1 : 0) },
       legFar: { ramp: TUNIC, dim: 2 }, armFar: { ramp: FUR, dim: 1 }, sashTail: { ramp: SASH, dim: 1 },
-      legNear: { ramp: TUNIC, dim: 1 }, body: { ramp: TUNIC, pattern: (u, v) => (v < H * 0.36 ? -1 : 0) },
+      legNear: { ramp: TUNIC }, body: { ramp: TUNIC, pattern: (u, v) => (v < H * 0.36 ? -1 : 0) },  // 2 steps off legFar
       head: { ramp: FUR }, sash: { ramp: SASH }, earNear: { ramp: FUR }, armNear: { ramp: FUR },
     },
   });
@@ -714,15 +692,15 @@ export function createHero(o = {}) {
   function step(rec, dt) {
     s.t += dt; s.x = rec.x; s.y = rec.y; s.gy = rec.ground ?? rec.y;
     const f = turnFacing(turn, rec.facing), speed = Math.abs(rec.vx);
-    if (rec.grounded && !s.wasGrounded) { springKick(sq, -4); springKick(ear, 9); springKick(tailS, -6); }   // landing
-    if (!rec.grounded && s.wasGrounded && rec.vy < 0) { springKick(sq, 3); springKick(ear, -7); }            // takeoff
+    if (rec.grounded && !s.wasGrounded) { springKick(sq, -4); springKick(ear, 9); springKick(tailS, -6); }  // landing
+    if (!rec.grounded && s.wasGrounded && rec.vy < 0) { springKick(sq, 3); springKick(ear, -7); }  // takeoff
     s.wasGrounded = rec.grounded;
     s.air += ((rec.grounded ? 0 : 1) - s.air) * (1 - Math.exp(-dt * 18));
     if (rec.grounded) s.phase = stridePhase(s.phase, speed * dt, W.cycleLen);
-    springStep(sq, 1, 7, 0.35, dt);                                       // squash: one visible overshoot
-    springStep(ear, speed * 0.012 - rec.vy * 0.006, 6, 0.3, dt);        // ears trail speed, lift when falling
+    springStep(sq, 1, 7, 0.35, dt);  // squash: one visible overshoot
+    springStep(ear, speed * 0.012 - rec.vy * 0.006, 6, 0.3, dt);  // ears trail speed, lift when falling
     springStep(tailS, -rec.vy * 0.01 + Math.sin(s.t * 2.6) * 0.15, 4, 0.3, dt);
-    strandStep(sash, dt, rec.vx, rec.vy, -rec.vx * 9);                  // the sash streams back with speed
+    strandStep(sash, dt, rec.vx, rec.vy, -rec.vx * 9);  // the sash streams back with speed
     if (Math.floor(s.t / 3.7) !== Math.floor((s.t - dt) / 3.7)) s.blink = 6;
     if (s.blink > 0) s.blink--;
     pose(f, speed);
@@ -738,7 +716,7 @@ export function createHero(o = {}) {
     const ea = Math.max(-1, Math.min(1.2, ear.x));
     fig.z(-2); fig.capsule(-H * 0.03, H * 0.9 + bob, -H * 0.08 - ea * H * 0.14, H * 1.08 + bob, H * 0.065, H * 0.03, P.earFar);
     fig.z(0); fig.capsule(-H * 0.14, hipV + bob, -H * 0.38, hipV + H * 0.12 + tailS.x * H * 0.2 + bob, H * 0.075, H * 0.05, P.tail);
-    for (let i = 1; i >= 0; i--) {                                        // legs: stride on the ground, tucked in the air
+    for (let i = 1; i >= 0; i--) {  // legs: stride on the ground, tucked in the air
       const tuck = s.air, fu = W.u[i] * run + (i ? -1 : 1) * H * 0.06 * (1 - run) + (i ? -0.12 : 0.12) * H * tuck;
       const fv = W.v[i] * run + H * 0.16 * tuck;
       fig.z(i ? -2 : 2);
@@ -747,10 +725,10 @@ export function createHero(o = {}) {
     fig.z(-2); fig.limb(-H * 0.06, shV + bob, -H * 0.08 - H * 0.12 * run, shV - H * 0.22 + bob, H * 0.14, H * 0.12, -1, H * 0.05, H * 0.045, H * 0.045, P.armFar);
     fig.z(0); fig.solid(0.8);
     fig.ellipse(0, H * 0.5 + bob, H * 0.15, H * 0.16, P.body);
-    fig.ellipse(H * 0.04, H * 0.8 + bob, H * 0.17, H * 0.16, P.head);          // a big head: ≥ 30 % of H reads at 28 px
+    fig.ellipse(H * 0.04, H * 0.8 + bob, H * 0.17, H * 0.16, P.head);  // a big head: ≥ 30 % of H reads at 28 px
     fig.solid(0);
     fig.capsule(-H * 0.1, shV + H * 0.06 + bob, H * 0.1, shV + H * 0.04 + bob, H * 0.06, H * 0.06, P.sash);
-    for (let i = 0; i < sash.n; i++) {                                    // sash ends: pendulums from the neck knot
+    for (let i = 0; i < sash.n; i++) {  // sash ends: pendulums from the neck knot
       strandTip(sash, i, 0, 0, T2);
       const ru = -H * 0.08, rv = shV + H * 0.04 + bob;
       fig.capsule(ru, rv, ru + T2[0] * f, rv - T2[1], H * 0.045, H * 0.03, P.sashTail);
@@ -765,10 +743,10 @@ export function createHero(o = {}) {
   /** @param {any} r renderer (inside scene.render) */
   function draw(r) {
     s.rx = Math.round(s.x); s.ry = Math.round(s.y);
-    r.batch.style(S_FIG); fig.draw(r.batch, s.rx, s.ry);                 // ONE rounded root
+    r.batch.style(S_FIG); fig.draw(r.batch, s.rx, s.ry);  // ONE rounded root
     r.batch.style(S_EYE); if (!s.blink) r.batch.rect(s.rx + s.eyeX, s.ry + s.eyeY, 1, 2, OUT);
     contactShadow(r.fx, s.rx, s.gy, H * 0.55, Z.HERO + 0.004, s.gy - s.ry);
-    actorBoxFrom('hero', fig, s.rx, s.ry, r.time);                        // scripts crop the hero by this box
+    actorBoxFrom('hero', fig, s.rx, s.ry, r.time);  // scripts crop the hero by this box
   }
   return { s, fig, step, draw };
 }
@@ -778,7 +756,8 @@ Wiring: add `FUR`, `TUNIC`, `SASH` to `buildPalette({ ramps })`; create it once 
 in `update(dt)` run your controller, then `hero.step(rec, dt)`; in `render(r)` call `hero.draw(r)`; give the scene
 `boxes() { return actorBoxes(); }` so `round.mjs --box hero` crops it (§19). A four-legged hero
 is the same module with `createWalk({ legs: 4 })`, two more `limb` calls at `z(±3)` and the body as one `solid`
-ellipse longer than it is tall. Check it with `fig.stats()` (§1 row 24–48 px: 9–20 colours, ≥ 4 tones) and 4× crops
+ellipse longer than it is tall. Check it with `figureCheck(hero.fig, { pairs: [['legNear', 'legFar']] })`,
+`fig.stats()` (§1 row 24–48 px: 9–20 colours, ≥ 4 tones) and 4× crops
 of 8 frames cropped by the actor box (§19).
 
 ## 4. The figure kit in depth
@@ -794,30 +773,30 @@ and animals in a 3/4 view: a strict profile is a stick (a person's torso ≈ 0.2
 | call | what |
 |---|---|
 | `capsule(u0, v0, u1, v1, r0, r1, part)` | tapered segment: limbs, neck, tails, tufts, horns |
-| `ellipse(u, v, ru, rv, part, tilt?)` | soft masses: torso, head, belly, hump, hat crown; narrows with the turn |
-| `poly(us, vs, n, part)` | any simple polygon (≤ 32 points): coats, aprons, wings, plates |
+| `ellipse(u, v, ru, rv, part, tilt?)` | soft masses: torso, head, belly, hump, hat crown; narrows with the turn unless `solid` |
+| `poly(us, vs, n, part)` | any simple polygon (≤ 32 points): coats, aprons, wings, plates; narrows with the turn unless `solid` |
 | `line(u0, v0, u1, v1, part)` | 1 px marks inside the figure |
 | `limb(u0, v0, tu, tv, l1, l2, bend, r0, r1, r2, part)` | two-bone IK from a root toward a target; on a limb that hangs down `bend` +1 = the joint points forward (a knee), −1 back (an elbow, a hock, a bird's ankle); `fig.joint` = joint and tip |
 | `capsuleZ(u0, v0, z0, u1, v1, z1, r0, r1, part)` · `limbZ(u0, v0, z0, tu, tv, tz, …)` | a capsule or a limb with its own z at each end: legs that splay out sideways, a tail that swings across |
 | `reframe({ turn, … })` | change the frame for the shapes that follow (a head that narrows only to 80 % in a turn) |
-| `z(across)` | shapes that follow sit at that lateral place (shoulders ±half their width, eyes ±a third of the head); off the profile they slide sideways by z · sin(yaw), against the facing from the front and with it from the back. It stays set: `z(0)` before the next centred mass |
+| `z(across)` | shapes that follow sit at that lateral place (shoulders ±half their width, eyes ±a third of the head); off the profile they slide sideways by z · sin(yaw), against the facing from the front and with it from the back. It stays set: `z(0)` before the next centred mass. An ellipse or poly at a z needs `solid(k)` to have a width from the front and back (`fig.squeezed` marks the parts that lack it). A `pattern` on a part at a z reads u round the middle of the part's own u extent, at its drawn width and never under 0.7 px per unit: end-on, a plate w px wide shows about w / 0.7 units of u (the −z twin mirrored), so a pattern that must show whole there depends on v only |
 | `solid(k)` | ellipses and polygons that follow are ellipsoids k (0..4) times as wide across as they are deep: 1 a head or a dome, 1.2–1.4 a torso or a squat body, 0.5 a keel. Width × √(cos² + k² sin²) through a turn; centres still move with it. `solid(0)` ends it (begin resets it) |
 | `front` · `depth(u, z)` | sin(yaw) of the frame (+1 front, −1 back) · how near the camera a rest point is now: decide what a view shows (a face while `front > -0.2`) and the order of paired parts |
 | `light(x, y)` | point the form tones at a light (toward it, screen space): a figure beside a fire or lamp, each frame before `begin` |
 | `bounds(x, y, out)` | the drawn box of the last `finish()` at root (x, y): `[x, y, w, h]` world px (crops, actor boxes, shadows) |
 | `turn` · `rot` · `facing` | the current frame's turn width, rotation and facing sign (read-only; glints use them) |
 | `at(u, v, out)` / `toRest(x, y, out)` | rest ↔ root-relative px: eyes, accents, lights, anchors for chains and props |
-| `finish()` · `draw(batch, x, y)` · `stats()` | outline + tones + display list · draw at the root · size, colours, tones, rects |
+| `finish()` · `draw(batch, x, y)` · `stats()` | outline + tones + display list (lone px are taken out: form tones and the cells a pattern changed are cleaned apart, so a 1 px fleck of a pattern stays as drawn; flat parts are left alone) · draw at the root · size, colours, tones, rects |
 
 **Part options** (declare back → front; the order is the layering):
 
 | option | effect |
 |---|---|
 | `ramp` | 2–8 colours dark → light; the mid tone is step 1 (≤ 4 colours) or 2 (more). Ramps go into `buildPalette` |
-| `dim: 1–2` | the whole part steps darker: far legs and arms, the far side of a body |
+| `dim: 1–2` | the whole part steps darker: far legs and arms, the far side of a body. Two steps down a ramp of 3–4 colours is its darkest tone, one flat tone. The body plans dim a far limb 2 when its joint radius is under 3 px (a biped's legs under about 63 px of height, its arms under 72; a quadruped's legs under 68 px of length), else 1; from the front and back a thin far limb is a Mid part, 1 down (`legMid`, `shoeMid`, `armMid`, `handMid`, `legsMid`, `pawsMid`; a plan's `limb<k>M`). An unpaired plan limb at z ≥ 0 has no M part (behind the body it is `limb<k>B`, 1 down), and two unpaired thin legs at ±z are a `limb-split` pair |
 | `join: '<earlier part>'` | one mass with that part: no seam, shaded across both (a hump on a back, a rump, a sleeve) |
-| `pattern(u, v) → steps` | rest-space material: hem bands, stripes, patches, fur locks (stretched noise), plate seams; sticks to the body through squash and turns |
-| `flat: true` | no form tones (mid + dim + pattern): eyes, buttons, glowing parts drawn over |
+| `pattern(u, v) → steps` | rest-space material: hem bands, stripes, patches, fur locks (stretched noise), plate seams; sticks to the body through squash and turns. The steps add to the form tone and clamp at the ramp's ends (§0.7) |
+| `flat: true` | no form tones (mid + dim + pattern): eyes, buttons, glowing parts drawn over; `figureCheck` asks it for none |
 | `seam: false` | no dark seam where a part in front touches this one |
 | `base` | which step is the mid tone |
 | `finish: 'metal'` | hard bands instead of soft ones: highlight +2, lit +1, a DARK reflection band −2 right after it, mid, shadow −1, a bounce rim +1 on the far edge. A 6–8 step ramp with `base: 3` (§17) |
@@ -828,14 +807,13 @@ the form tones agree with the engine's light. Form tones are 1–2 ramp steps; t
 act on the figure.
 
 **Big figures (≥ 60 px)**: grid `size` ≥ figure box + 8, `march` ≈ half the thickest part (default 24 cells). Cost per
-tick: ~0.04 ms at 30 px, ~0.15 ms at 56 px, ~0.6 ms at 104 px. Masses as joined ellipses; hair and skirts as many
-capsule tufts, each its own `loopSway` phase (lag down the body: phase + i · 0.04); fur as a stretched-noise pattern
+tick: ~0.04 ms at 30 px, ~0.15 ms at 56 px, ~0.6 ms at 104 px. Masses as joined ellipses; hair and skirts as
+locks (below); fur as a stretched-noise pattern
 (locks run down the body), plus big patches at a second scale. Plates, rivets, sheens and flecks go on top as batch
 primitives in the same root (`r.batch` rect / line / capsule with `outline` + `shade: 'round'` for engine-lit plates).
 
-**Occluder or not**: a figure drawn with `occ: 255` blocks point lights for everything beside and behind it (a 60 px
-figure next to a lamp left a neighbour at ambient, and a figure beside a candle threw a hard, fully black cone over
-half a room). Draw figures at `occ: 0` and give them soft shadows instead: `contactShadow` under the feet and
+**Occluder or not**: a figure drawn with `occ: 255` blocks point lights for everything beside and behind it, and
+beside a small light it throws a hard black cone. Draw figures at `occ: 0` and give them soft shadows instead: `contactShadow` under the feet and
 `wallShadow` on the wall behind from a near point light (§18). Keep `occ: 255` for a big creature that should really
 block a light, far from the light.
 
@@ -844,17 +822,14 @@ the mass) and a free end as its own part that swings (`loopSway` with a phase la
 and a drag of 0.05–0.07 × speed). Root heights and lengths vary per lock (hash them once); a skirt of identical tufts
 under one straight seam reads as a fringe of icicles.
 
-**Rect count** (`stats().rects`, one batch instance each): ~110 at 44 px, ~340 at 60 px with 8 materials, ~2000 at
+**Rect count** (`stats().rects`): ~110 at 44 px, ~340 at 60 px with 8 materials, ~2000 at
 90 px with fur patterns. Patterns that flip every cell cost the most; coarse patches are cheap.
 
 **Turns and views**: a figure that turns on the spot (`loopPath` turn or `turnFacing`, ~7 ticks) passes through the
-front half of the turn; a model sheet sets the view outright (`yaw`, §19). Either way the view comes from where you
-put the parts, not from squeezing a profile: give paired parts their real lateral place with `fig.z` (arms at ±the
-shoulders' half-width, legs at ±the hips', eyes at ±a third of the head) and every mass its `solid(k)` (how wide it is
-across against its depth). Forward features (muzzle, beak, belly, a chest panel) at `z(0)` come to the centre in a
-front view. Hide what a view cannot see by `fig.front` or `fig.depth(u, z)`: a face only while `front > -0.2`, a pack
-only while `< 0.2`. A heavy creature also turns slower (`turnRate` 0.08–0.1). Without `solid` and lateral places a
-front view is the side view squeezed into a 3 px pillar.
+front half of the turn; a model sheet sets the view outright (`yaw`). Either way the view comes from where you put
+the parts, not from squeezing a profile: the rows of §19 (lateral places with `fig.z`, a `solid(k)` per mass, what
+a view hides by `fig.front` or `fig.depth(u, z)`). Forward features (muzzle, belly, a chest panel) at `z(0)` come
+to the centre in a front view. A heavy creature also turns slower (`turnRate` 0.08–0.1).
 
 ## 5. Motion numbers relative to height
 
@@ -876,9 +851,7 @@ H = standing height in px. At 18 px, 1 px = 5.5 % of H: small numbers are big.
 | cloak / cape trail | ≤ 4 px behind the idle outline, ≥ 3 px thick |
 | hair, tufts, straps | sway 1.5–3 px at the tip, phase lag 0.04 cycle per tuft down the body, drag 0.05–0.07 s × speed |
 | look | eye 1 px with the lean, 3–4 px for a look; head turn ≥ 80 % width in a body turn |
-| head / hood size | ≥ 7–8 px wide and tall in every tick |
 | dash pose | flat, ≈ 0.5 H tall × 1.2 H long |
-| environment sway | p50 1.5 px, p90 3.5 px; under 1 px p50 reads as static; tips of anything > 10 px ≥ 1.5 px |
 
 ## 6. Loops, films and crowds
 
@@ -910,7 +883,7 @@ Pick `cycleLen` from the figure (§5), not from the loop: `loopPath` rounds the 
 // inside render: a walker (path = createLoopPath(), W = createWalk(...), height H) that enters from the left,
 // crosses and leaves right once per 12 s loop, off frame for the last 30 % of it
 loopPath(path, r.time, 12, { x0: -30, x1: 670, walk: 0.7, cycleLen: H * 0.6, stance: W.stance });
-W.halfStride = path.halfStride; walkAt(W, path.phase);   // feet + bob for this frame, then pose the figure
+W.halfStride = path.halfStride; walkAt(W, path.phase);  // feet + bob for this frame, then pose the figure
 ```
 
 ### 6.2 Crowds
@@ -957,20 +930,19 @@ the key loop's clock then). Give each a `boxes()` row with its `state`, so the c
 | a bird or bat as a subject | 24–64 px | the wing rig in a figure: `wingPose` + `wingToFigure`, `loopFlight` from perch to perch (§16) |
 | insects, motes with a will | 1–3 px | `r.fx` pixels on `loopWind` paths around a point, 3–12 per swarm |
 | fish, shapes under water | 4–12 px | slow `loopPath` pingpong, body wave = `wave` with a phase lag per segment |
-| a resting creature | any | `createQuadruped` `'lie'` / `'curl'` (§0.2, §0.4): breath (`loopSway` 2–4 cycles per loop), ear twitch (`loopBump` width 0.04), blinks |
+| a resting creature | any | `createQuadruped` `'lie'` / `'curl'`: breath, an ear twitch, blinks (§0.2) |
 
-Give idle motions unrelated whole-cycle counts (3, 5, 8 per loop): when their slow peaks coincide nothing moves.
 Fake a spring along a chain with a phase lag per segment (0.1–0.25 cycle from root to tip) and a small second harmonic
 for overshoot.
 
 ## 7. Game actors: structure, pose bank, springs
 
 The `js` blocks of §7–§10 are ONE module, `chars.js`, in document order (a function opened in one block closes in a
-later one), for a project made by `scripts/new-project.mjs`: a 26 px walker built on the sculpt grid by hand (what
+later one): a 26 px walker built on the sculpt grid by hand (what
 `createFigure` does for you), a 16 px four-legged creature that turns through a front view, a vine, a swarm, a banner.
-Placeholder ramps. These are SIMULATED (springs, chains, gait): right for games and films replayed from 0. In a
+These are SIMULATED (springs, chains, gait): right for games and films replayed from 0. In a
 SEAMLESS loop (t = T equals t = 0) no simulated state: the closed-form tools of §3 and §6, and for the scene round
-the figure `createLife({ loop: T })` with `createWind({ loop: T })` (`life.md` §4). §13 and §14 hold Node tools.
+the figure `createLife({ loop: T })` with `createWind({ loop: T })` (`life.md` §4).
 
 `createFigure` works the same in a game: per tick, write pose-bank values (§7.1) and a distance-driven stride phase
 (`stridePhase`, §8) into the shapes instead of `loopPath`, then `finish()`; `draw()` replays it.
@@ -979,13 +951,9 @@ the figure `createLife({ loop: T })` with `createWind({ loop: T })` (`life.md` �
   state, one-shot event ids); the rig reads it and the ground, never writes back. Cosmetic sims never push a body.
 - **One fixed tick, one order:** controller → pose targets → springs → cycles and feet → secondary motion → sculpt or
   frame. `draw()` only replays what the tick built: no simulation in draw.
-- **Round the root once.** All parts are placed at integer offsets from `Math.round(rootX)`; a part rounded on its own
-  jitters 1 px against the body.
 - **Spawn complete:** `time(0)` draws everything: feet planted, chains reset at their anchor, one sculpt, the light
-  follower at full strength, cloth pre-rolled. Otherwise frame 0 shows a leg stretched to (0, 0) or a tail whipping in.
-- **No allocation per tick:** typed arrays, hoisted style / fx-style / light objects that are mutated, not rebuilt.
-- **Batch styles are sticky per field:** a style without `emis: 0` after an emissive eye makes the next limb glow.
-  Build every style with all six fields through one helper (`st` below).
+  follower at full strength, cloth pre-rolled.
+- **No allocation per tick**; batch styles are sticky per field: build every style with all six fields (`st` below).
 
 ```js
 // @ts-check
@@ -1000,7 +968,7 @@ import {
   createSpring, springStep, springKick, createTentacle, tentacleStep, tentacleWave, taper,
   createFlock, flockStep, wingPhase, makeCloth, createWindField,
 } from './engine/pixelcore.js';
-// PLACEHOLDER ramps, dark → light. Use the user's palette and pass these ramps to buildPalette({ ramps }).
+// PLACEHOLDER ramps, dark → light (§0)
 export const INK = rampFrom([0x0e1016, 0x262a34, 0x464c5a, 0x767c8c, 0xb0b6c4], 6);
 export const COAT = rampFrom([0x2a2026, 0x5c4646, 0x92745e, 0xc4a482, 0xe8d6b8], 6);
 export const GLOW = rampFrom([0xa05a28, 0xe8a060, 0xfff0d8], 4);
@@ -1008,7 +976,7 @@ export const GLOW = rampFrom([0xa05a28, 0xe8a060, 0xfff0d8], 4);
 // occ 0: figures do not block lamps for their neighbours (§4); pass { occ: 255 } for a body whose shadow should fall.
 const st = (/** @type {number} */ z, o = {}) => makeStyle({ z, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat', ...o });
 const S_FIG = st(Z.HERO);
-const S_ACCENT = st(Z.HERO - 0.004, { occ: 0, emis: 40 });   // low emissive under the accent: feeds a 1 px bloom ring only
+const S_ACCENT = st(Z.HERO - 0.004, { occ: 0, emis: 40 });  // low emissive under the accent: feeds a 1 px bloom ring only
 ```
 
 ### 7.1 Pose bank and springs
@@ -1031,39 +999,39 @@ heavy settle 2.5 / 0.7 · breath 1.2 / 1 · strike phases 30–44 / 1 (snap) · 
 
 ```js
 // ---- FIGURE: pose bank ----
-const H = 26;                                        // figure height px: every motion number is a fraction of H
+const H = 26;  // figure height px: every motion number is a fraction of H
 const POSE = [
-  { name: 'bob', f: 13, z: 0.75 },                   // body drop px (+ = down)
-  { name: 'sy', f: 7, z: 0.35, init: 1 },            // squash / stretch: one visible overshoot
-  { name: 'lean', f: 9, z: 0.9 },                    // shear, top forward
-  { name: 'arm', f: 11, z: 0.6 },                    // arm swing, radians
-  { name: 'bag', f: 3, z: 0.3 },                     // bag hanging from the hand: a loose tip, 2–3 rings
+  { name: 'bob', f: 13, z: 0.75 },  // body drop px (+ = down)
+  { name: 'sy', f: 7, z: 0.35, init: 1 },  // squash / stretch: one visible overshoot
+  { name: 'lean', f: 9, z: 0.9 },  // shear, top forward
+  { name: 'arm', f: 11, z: 0.6 },  // arm swing, radians
+  { name: 'bag', f: 3, z: 0.3 },  // bag hanging from the hand: a loose tip, 2–3 rings
 ];
 /** @param {number} x0 @param {number} floorY @param {number} xMin @param {number} xMax */
 export function createWalker(x0, floorY, xMin, xMax) {
   const P = createPoseBank(POSE), I = P.index, B = P.x;
-  const G = createSculptGrid(40, 44, { oy: 40 });          // root cell (ox, oy) sits on the floor line
+  const G = createSculptGrid(40, 44, { oy: 40 });  // root cell (ox, oy) sits on the floor line
   const M = createAffine(), Mi = createAffine(), turn = createTurn(1), foot = createFootSample();
-  const FR = { px: 0, py: 0, sy: 1, shear: 0, turn: 1, rot: 0 };     // hoisted pose frame (no per-tick objects)
-  const HALF = 3, STANCE = 0.6, CYCLE = noSlideCycle(HALF, STANCE);   // 10 px of travel = two steps
+  const FR = { px: 0, py: 0, sy: 1, shear: 0, turn: 1, rot: 0 };  // hoisted pose frame (no per-tick objects)
+  const HALF = 3, STANCE = 0.6, CYCLE = noSlideCycle(HALF, STANCE);  // 10 px of travel = two steps
   const XS = new Float64Array(4), YS = new Float64Array(4), Q = new Float64Array(2), A = new Float64Array(2);
-  const TORSO = [-4.6, 7, 4.6, 7, 3, 17.5, -3.2, 17.5];                // rest space: u forward, v UP, (0,0) = feet
+  const TORSO = [-4.6, 7, 4.6, 7, 3, 17.5, -3.2, 17.5];  // rest space: u forward, v UP, (0,0) = feet
   const fx = new Float64Array(2), fy = new Float64Array(2), off = new Float64Array(2), down = new Uint8Array(2);
   const light = createLightFollower(), flick = createFlicker(3);
   const s = { x: x0, vx: 0, dir: 1, phase: 0, wait: 0.6, tick: 0, rx: 0, bagX: 0, bagY: 0, glowX: 0, glowY: 0, eyeX: 0, eyeY: 0, blinkAt: 90 };
   /** form tones in REST space (they stick to the body through squash and turns); the scene light is the engine's */
   const tone = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ p, /** @type {boolean} */ rim) => {
     affineApply(Mi, x + 0.5, y + 0.5, Q);
-    if (p === 2) return 2;                           // legs: dark cloth
-    if (rim) return 5;                               // the cell under a top edge
-    if (p === 4) return 4;                           // head one step lighter than the coat: it must read on its own
-    if (Q[1] < 9.5) return 2;                        // hem band
-    if (Q[0] > 1.2 && Q[1] > 12) return 4;           // front panel, one step lighter
+    if (p === 2) return 2;  // legs: dark cloth
+    if (rim) return 5;  // the cell under a top edge
+    if (p === 4) return 4;  // head one step lighter than the coat: it must read on its own
+    if (Q[1] < 9.5) return 2;  // hem band
+    if (Q[0] > 1.2 && Q[1] > 12) return 4;  // front panel, one step lighter
     return 3;
   };
   const CLS = { limbMax: 1, outline: 1, rim: 5, mid: 3, tone };
   const FULL = [2, 3, 4, 5], REDUCED = [3, 5];
-  const KEYS = [0, INK[0], COAT[1], COAT[2], COAT[3], COAT[4]];   // tone key → colour: outline, dark, mid, light, rim
+  const KEYS = [0, INK[0], COAT[1], COAT[2], COAT[3], COAT[4]];  // tone key → colour: outline, dark, mid, light, rim
 ```
 
 ## 8. Hand-built sculpt grid
@@ -1077,9 +1045,8 @@ count as empty for the outline, or a rect budget with a reduced mode.
 empty, so cloth keeps its edge under an arm), a rim tone under top edges, interior tones from your function.
 `emitBudget`: rects, silhouette first then tones dark → light; fewer tones over budget, back 8 rects under it.
 
-- **Tone in rest space**: invert the affine (`affineInverse`) and pick bands in (u, v); folds and hems then stay on the
-  body through squash and turns. These are material and form tones within 1–2 ramp steps; the scene light is the
-  engine's (`references/light.md`).
+- **Tone in rest space**: invert the affine (`affineInverse`) and pick bands in (u, v), so folds and hems stay on the
+  body through squash and turns: material and form tones within 1–2 ramp steps (the scene light is the engine's).
 - **Turn** with `turnFacing(state, want)`: the width closes by 0.22 per tick to 0.34, flips, reopens (7 ticks). Let
   parts read their own amount: body to 72 %, head to 80 %, the eye slides across the head; scaling the whole figure by
   the turn makes a 3 px pillar. Pass `snap = true` for urgent actions (strike, dash, hurt).
@@ -1094,28 +1061,28 @@ empty, so cloth keeps its edge under an arm), a rim tone under top edges, interi
     s.tick++;
     // 1 a stand-in for gameplay: walk, stop at an end, wait, turn back
     if (s.wait > 0) { s.wait -= dt; if (s.wait <= 0) s.dir = -s.dir; }
-    const want = s.wait > 0 ? 0 : s.dir * 0.9 * H;                     // 0.9 H/s
+    const want = s.wait > 0 ? 0 : s.dir * 0.9 * H;  // 0.9 H/s
     s.vx += (want - s.vx) * (1 - Math.exp(-10 * dt));
     s.x += s.vx * dt;
     if (s.wait <= 0 && ((s.x > xMax && s.dir > 0) || (s.x < xMin && s.dir < 0))) { s.wait = 1.4; P.kick(I.sy, -1.6); }
     const f = turnFacing(turn, s.dir), speed = Math.abs(s.vx), walking = speed > 4;
     // 2 targets (state pose) + springs
     const t = s.tick / 60;
-    P.to(I.bob, walking ? 0 : 0.5 - 0.5 * Math.cos(t * 2.618));         // idle: 1 px breath every 2.4 s
+    P.to(I.bob, walking ? 0 : 0.5 - 0.5 * Math.cos(t * 2.618));  // idle: 1 px breath every 2.4 s
     P.to(I.lean, s.vx / H * 0.12);
-    P.to(I.arm, walking ? 0.5 * Math.sin(s.phase * 6.283) : 0.25 + 0.2 * Math.sin(t * 2.7));    // idle: the arm drifts
+    P.to(I.arm, walking ? 0.5 * Math.sin(s.phase * 6.283) : 0.25 + 0.2 * Math.sin(t * 2.7));  // idle: the arm drifts
     P.to(I.bag, walking ? -s.vx * 0.012 : 0.3 * Math.sin(t * 3.3 + 1)); // swings back on starts; idle sway
     P.step(dt);
     // 3 feet: distance-driven cycle; a planted foot is pinned to the world pixel it touched down on
     let adv = speed * dt;
-    if (!walking && (s.phase % 0.5) >= STANCE - 0.5) adv = Math.max(adv, 6 * dt);   // finish a swing before standing
+    if (!walking && (s.phase % 0.5) >= STANCE - 0.5) adv = Math.max(adv, 6 * dt);  // finish a swing before standing
     s.phase = stridePhase(s.phase, adv, CYCLE);
     for (let k = 0; k < 2; k++) {
       footCycle(foot, s.phase + k * 0.5, STANCE, HALF, 2);
       const cx = s.x + f * foot.x;
       if (foot.planted) { if (!down[k]) { down[k] = 1; fx[k] = Math.floor(cx) + 0.5; } fy[k] = 0; }
-      else {                                          // swing from where the foot really was (a turn moves the
-        if (down[k]) { down[k] = 0; off[k] = fx[k] - cx; }   // canonical path, never the planted foot)
+      else {  // swing from where the foot really was (a turn moves the
+        if (down[k]) { down[k] = 0; off[k] = fx[k] - cx; }  // canonical path, never the planted foot)
         fx[k] = cx + off[k] * (1 - foot.swing); fy[k] = foot.y;
       }
     }
@@ -1130,27 +1097,27 @@ empty, so cloth keeps its edge under an arm), a rim tone under top edges, interi
   function sculpt(f) {
     const R = (s.rx = Math.round(s.x)), w = Math.abs(turn.faceS);
     FR.px = G.ox + (s.x - R); FR.py = G.oy + B[I.bob]; FR.sy = B[I.sy]; FR.shear = B[I.lean];
-    FR.turn = f * (0.72 + 0.28 * (w - 0.34) / 0.66);    // narrows to 72 % in a turn (a 2nd affine lets the head stop at 80 %)
+    FR.turn = f * (0.72 + 0.28 * (w - 0.34) / 0.66);  // narrows to 72 % in a turn (a 2nd affine lets the head stop at 80 %)
     poseAffine(M, FR); affineInverse(M, Mi);
     G.clear();
-    for (let k = 0; k < 2; k++) {                                       // legs: hip (posed) → foot (world)
+    for (let k = 0; k < 2; k++) {  // legs: hip (posed) → foot (world)
       affineApply(M, k ? 1.4 : -1.4, 7.5, A);
       const gx = G.ox + fx[k] - R, gy = G.oy - 1 + fy[k];
       G.capsule(A[0], A[1], gx, gy, 1, 0.9, 2);
-      G.capsule(gx, gy, gx + f * 1.5, gy, 0.8, 0.8, 2);                 // foot points forward
+      G.capsule(gx, gy, gx + f * 1.5, gy, 0.8, 0.8, 2);  // foot points forward
     }
     for (let i = 0; i < 4; i++) { affineApply(M, TORSO[i * 2], TORSO[i * 2 + 1], A); XS[i] = A[0]; YS[i] = A[1]; }
     G.polyFill(XS, YS, 4, 3);
-    affineApply(M, 0.6, 22.2, A); G.capsule(A[0], A[1], A[0], A[1], 3.8, 3.8, 4);   // head
+    affineApply(M, 0.6, 22.2, A); G.capsule(A[0], A[1], A[0], A[1], 3.8, 3.8, 4);  // head
     affineApply(M, 1.8, 22.4, A); s.eyeX = R + Math.floor(A[0]) - G.ox; s.eyeY = floorY + Math.floor(A[1]) - G.oy;
-    affineApply(M, 0, 16.5, A);                                         // arm: a 1 px limb, shows only outside the body
+    affineApply(M, 0, 16.5, A);  // arm: a 1 px limb, shows only outside the body
     const a = B[I.arm], hx = A[0] + f * 6 * Math.sin(a), hy = A[1] + 6 * Math.cos(a);
     G.line(A[0], A[1], hx, hy, 1);
     s.bagX = R + hx - G.ox + 3 * Math.sin(B[I.bag]); s.bagY = floorY + hy - G.oy + 3 * Math.cos(B[I.bag]);
     affineApply(M, 1.8, 14, A); s.glowX = R + Math.floor(A[0]) - G.ox - 1; s.glowY = floorY + Math.floor(A[1]) - G.oy;  // chest accent
     G.classify(CLS);
     G.emitBudget(1, FULL, REDUCED, 60);
-    if (s.tick >= s.blinkAt + 6) s.blinkAt = s.tick + 180 + Math.floor(hash01(s.tick) * 180);   // blink every 3–6 s
+    if (s.tick >= s.blinkAt + 6) s.blinkAt = s.tick + 180 + Math.floor(hash01(s.tick) * 180);  // blink every 3–6 s
   }
 ```
 
@@ -1161,13 +1128,13 @@ empty, so cloth keeps its edge under an arm), a rim tone under top edges, interi
   function draw(r) {
     const b = r.batch;
     b.style(S_FIG);
-    drawDisplayList(b, G.list, s.rx, floorY, KEYS);                     // ONE rounded root, integer offsets
-    if (s.tick < s.blinkAt) b.rect(s.eyeX, s.eyeY, 1, 2, INK[5]);       // eye: 1×2, gone for 6 ticks on a blink
-    b.rect(Math.round(s.bagX) - 1, Math.round(s.bagY), 3, 3, INK[2]);   // the bag: 3×3, swings on its spring
+    drawDisplayList(b, G.list, s.rx, floorY, KEYS);  // ONE rounded root, integer offsets
+    if (s.tick < s.blinkAt) b.rect(s.eyeX, s.eyeY, 1, 2, INK[5]);  // eye: 1×2, gone for 6 ticks on a blink
+    b.rect(Math.round(s.bagX) - 1, Math.round(s.bagY), 3, 3, INK[2]);  // the bag: 3×3, swings on its spring
     b.style(S_ACCENT); b.rect(s.glowX, s.glowY, 2, 2, GLOW[1]);
-    FX_ACCENT.gain = 1.2 * flickerAt(flick, s.tick / 60, 9, 0.85, 1);   // the SPRITE flickers …
+    FX_ACCENT.gain = 1.2 * flickerAt(flick, s.tick / 60, 9, 0.85, 1);  // the SPRITE flickers …
     r.fx.style(FX_ACCENT); r.fx.rect(s.glowX, s.glowY, 2, 2, GLOW[2], 1);
-    LIGHT.x = light.x; LIGHT.y = light.y; LIGHT.intensity = light.g;    // … the light it casts does not
+    LIGHT.x = light.x; LIGHT.y = light.y; LIGHT.intensity = light.g;  // … the light it casts does not
     r.addLight(LIGHT);
   }
   // spawn: feet planted beside the root, one sculpt, the light at full strength: time(0) must already draw it all
@@ -1201,9 +1168,9 @@ const S_BODY = st(Z.ACTOR, { outline: INK[0], shade: 'round' });
 const S_EYE = st(Z.ACTOR - 0.01);
 /** @param {number} x0 @param {number} floorY @param {number} xMin @param {number} xMax */
 export function createCreature(x0, floorY, xMin, xMax) {
-  const HC = 16;                                                     // creature height px
-  const HOME = [7, 7, -7, -7], SIDE = [1, -1, 1, -1];               // front / hind × near (+z) / far (−z)
-  const g = createGait(4, { stepDist: 3.5, stepTime: 0.11, lift: 2 });   // 4 legs → trot table
+  const HC = 16;  // creature height px
+  const HOME = [7, 7, -7, -7], SIDE = [1, -1, 1, -1];  // front / hind × near (+z) / far (−z)
+  const g = createGait(4, { stepDist: 3.5, stepTime: 0.11, lift: 2 });  // 4 legs → trot table
   const F = createBodyFrame(), O = new Float64Array(3), J = createTwoBone(), SUP = new Float32Array(3);
   const tail = createChain(5, 2.2, { gravity: 200, drag: 6, pose: 18, poseTip: 0.3, maxStretch: 1.05 });
   const TW = taper(new Float32Array(5), 3, 1);
@@ -1220,19 +1187,19 @@ export function createCreature(x0, floorY, xMin, xMax) {
   function step(dt) {
     s.tick++;
     if (s.wait > 0) { s.wait -= dt; if (s.wait <= 0) s.dir = -s.dir; }
-    const want = s.wait > 0 ? 0 : s.dir * 1.6 * HC;                  // 1.6 H/s
+    const want = s.wait > 0 ? 0 : s.dir * 1.6 * HC;  // 1.6 H/s
     s.vx += (want - s.vx) * (1 - Math.exp(-6 * dt));
     s.x += s.vx * dt;
     if (s.wait <= 0 && ((s.x > xMax && s.dir > 0) || (s.x < xMin && s.dir < 0))) {
-      s.wait = 1.1; chainImpulse(tail, s.dir * 60, -20, dt);           // a stop throws the tail forward
+      s.wait = 1.1; chainImpulse(tail, s.dir * 60, -20, dt);  // a stop throws the tail forward
     }
-    s.faceS = rampToward(s.faceS, s.dir, 1 / 8);                     // 16 ticks through a real front view
+    s.faceS = rampToward(s.faceS, s.dir, 1 / 8);  // 16 ticks through a real front view
     const yaw = homes(), c = Math.cos(yaw);
     gaitUpdate(g, dt, s.x, floorY, s.vx, 0, 1);
     springStep(hy, floorY - 9 - 0.4 * (4 - g.planted), 8, 0.7, dt);  // body rides on the planted feet
-    gaitSupport(g, SUP);                                             // planted feet: mean + slope → pitch
+    gaitSupport(g, SUP);  // planted feet: mean + slope → pitch
     setBodyFrame(F, s.x, hy.x, yaw, Math.atan(SUP[2]));
-    if (g.stepped) { springKick(ear, 7); strandKick(mane, 5, s.tick); }   // every footfall shakes the loose parts
+    if (g.stepped) { springKick(ear, 7); strandKick(mane, 5, s.tick); }  // every footfall shakes the loose parts
     springStep(ear, 0, 5, 0.3, dt);
     strandStep(mane, dt, s.vx, 0);
     bodyToWorld(F, -9, 1, 0, O);
@@ -1245,8 +1212,8 @@ export function createCreature(x0, floorY, xMin, xMax) {
 ```js
   /** @param {any} r */
   function draw(r) {
-    const b = r.batch, fc = F.cos >= 0 ? 1 : -1;                   // which way the side view faces
-    for (let pass = 0; pass < 2; pass++) {                           // far legs (−z) first, one step darker
+    const b = r.batch, fc = F.cos >= 0 ? 1 : -1;  // which way the side view faces
+    for (let pass = 0; pass < 2; pass++) {  // far legs (−z) first, one step darker
       for (let i = 0; i < 4; i++) {
         bodyToWorld(F, HOME[i], -1, SIDE[i] * 3, O);
         if ((O[2] < 0) !== (pass === 0)) continue;
@@ -1255,7 +1222,7 @@ export function createCreature(x0, floorY, xMin, xMax) {
         b.line(O[0], O[1], J.jx, J.jy, 2, pass ? INK[3] : INK[2]);
         b.line(J.jx, J.jy, J.ex, J.ey, 2, pass ? INK[3] : INK[2]);
       }
-      if (pass === 0) {                                              // body between the two leg rows
+      if (pass === 0) {  // body between the two leg rows
         b.style(S_BODY);
         b.polyline(tail.x, tail.y, tail.n, TW, INK[4]);
         const x0 = bodyToWorld(F, -7, 0, 0, O)[0], y0 = O[1];
@@ -1263,17 +1230,17 @@ export function createCreature(x0, floorY, xMin, xMax) {
         bodyToWorld(F, 11, 4, 0, O); b.circle(O[0], O[1], 3.2, INK[4]);
         const hx = O[0], hyy = O[1];
         b.style(S_NEAR);
-        for (let e = -1; e <= 1; e += 2) {                           // ears: lines kicked by footfalls
+        for (let e = -1; e <= 1; e += 2) {  // ears: lines kicked by footfalls
           const a = -1.57 + e * 0.35 + ear.x * 0.08;
           b.line(hx + e, hyy - 2, hx + e + 4 * Math.cos(a), hyy - 2 + 4 * Math.sin(a), 1, INK[3]);
         }
-        for (let i = 0; i < mane.n; i++) {                           // strands hang from the neck
+        for (let i = 0; i < mane.n; i++) {  // strands hang from the neck
           bodyToWorld(F, 4 + i * 1.3, 4 - i * 0.2, 0, O);
           strandTip(mane, i, O[0], O[1], SUP);
           b.line(O[0], O[1], SUP[0], SUP[1], 1, INK[2]);
         }
         b.style(S_EYE);
-        for (let e = -1; e <= 1; e += 2) {                           // an eye shows only on the side facing us
+        for (let e = -1; e <= 1; e += 2) {  // an eye shows only on the side facing us
           if (F.sin * 0.7 + F.cos * 0.7 * e <= 0) continue;
           bodyToWorld(F, 12.5, 4.5, e * 1.3, O); b.rect(Math.floor(O[0]), Math.floor(O[1]), 1, 1, INK[5]);
         }
@@ -1300,7 +1267,7 @@ export function createCreature(x0, floorY, xMin, xMax) {
 | flag, banner, sail, sheet, sash tail in wind | `createWaveCloth` / `waveStrip` + `ribbonDraw` (§20) | closed form: loops, one quad per cell |
 | rope, cable, cape, net that reacts to hits | `makeRope`, `makeCloth` (+ `createWindField`) | cloth spacing 3 px, `pinCorners` for a sag that makes folds |
 | swarm | `createFlock` + `flockStep` | ≤ 40 boids, orbit 12–20 px, separation 7 px, maxSpeed 40–60 px/s |
-| wings | `flapAt` + `wingPose` + `wingToFigure` / `wingToBatch` (§16) | 3–5 Hz, downstroke 0.45 of the cycle; below 4 px `wingPhase(tick, 3, offset)`: two poses toggled at 10 Hz |
+| wings | §16 | below 4 px `wingPhase(tick, 3, offset)`: two poses toggled at 10 Hz |
 
 - `chainImpulse` on stops, hits, landings (2 ticks AFTER touchdown: follow-through); `chainShift` on teleports (no
   whip). Wind is a velocity the points approach (`wind` 1/s); a local gust is `windField.puff(x, y, r, vx, vy)`.
@@ -1326,29 +1293,29 @@ export function createHangers(rootX, rootY, seed) {
   /** @param {number} dt */
   function step(dt) {
     t += dt; tick++;
-    GOAL[0] = rootX + 3 * Math.sin(t * 0.7); GOAL[1] = rootY + 22;    // three goals, each sprung: the vine lags and sways
+    GOAL[0] = rootX + 3 * Math.sin(t * 0.7); GOAL[1] = rootY + 22;  // three goals, each sprung: the vine lags and sways
     GOAL[2] = rootX + 8 * Math.sin(t * 0.5 + 1); GOAL[3] = rootY + 44;
     GOAL[4] = rootX + 12 * Math.sin(t * 0.4 + 2); GOAL[5] = rootY + 62;
-    tentacleStep(vine, dt, rootX, rootY, GOAL);                     // dt 0 = place the control points, no spring
+    tentacleStep(vine, dt, rootX, rootY, GOAL);  // dt 0 = place the control points, no spring
     tentacleWave(vine, t, 1.5);
     if (dt > 0) { FP.t = t; flockStep(swarm, dt, FP); wind.update(dt); cloth.step(dt, ENV); }
   }
-  step(0);                                                           // spawn: the vine exists at t = 0 …
-  for (let i = 0; i < 60; i++) { wind.update(STEP); cloth.step(STEP, ENV); }   // … and the cloth has hung for 1 s
+  step(0);  // spawn: the vine exists at t = 0 …
+  for (let i = 0; i < 60; i++) { wind.update(STEP); cloth.step(STEP, ENV); }  // … and the cloth has hung for 1 s
   /** @param {any} r */
   function draw(r) {
     const b = r.batch;
     b.style(S_VINE); b.polyline(vine.x, vine.y, vine.n, VW, INK[3]);
-    r.fx.style(FX_BUG);                                              // fx: tiny flyers cast no sun streaks on the wall
+    r.fx.style(FX_BUG);  // fx: tiny flyers cast no sun streaks on the wall
     for (let i = 0; i < swarm.n; i++) {
       const x = Math.round(swarm.x[i]), y = Math.round(swarm.y[i]), wy = wingPhase(tick, 3, i * 2) ? y - 1 : y;
       r.fx.pixel(x, y, INK[5]); r.fx.pixel(x - 1, wy, INK[4]); r.fx.pixel(x + 1, wy, INK[4]);
     }
     const S = cloth.sim, C = cloth.cols;
-    b.style(S_CLOTH); b.rect(38, rootY + 4, 22, 2, INK[1]);          // the bar it hangs from
+    b.style(S_CLOTH); b.rect(38, rootY + 4, 22, 2, INK[1]);  // the bar it hangs from
     for (let rr = 0; rr + 1 < cloth.rows; rr++) for (let c = 0; c + 1 < C; c++) {
       const a = cloth.index(c, rr), d = a + C;
-      const w = S.x[a + 1] - S.x[a];                                 // squeezed cells are folds: one step darker
+      const w = S.x[a + 1] - S.x[a];  // squeezed cells are folds: one step darker
       b.quad(S.x[a], S.y[a], S.x[a + 1], S.y[a + 1], S.x[d + 1], S.y[d + 1], S.x[d], S.y[d], w < 2.6 ? COAT[2] : COAT[3]);
     }
   }
@@ -1378,8 +1345,8 @@ Wiring: the scene factory in `main.js` returns `{ camera, enter() { /* bake, env
 - **One emissive accent per creature, and it is a real light** (`r.addLight`, radius 2–3× the accent's reach).
   Everything else is dark albedo lit by the engine.
 - **The light is not the sprite.** `createLightFollower` (rise 0.03 / fall 0.02 per tick, position eased 0.3) gets the
-  OPEN accent's position and intended strength, never the blink, squint or back view. Without it: −13 % room
-  luminance per blink, −33 % on a hit. Flicker the sprite (`flickerAt(table, t, 9, 0.85, 1)` on its fx gain); the
+  OPEN accent's position and intended strength, never the blink, squint or back view. Without it the room dims on
+  every blink and hit. Flicker the sprite (`flickerAt(table, t, 9, 0.85, 1)` on its fx gain); the
   cast light swells ±2 % at most.
 - **Accent pixels unlit and opaque** through `r.fx` (`blend 'alpha', lit: false, gain 1.18–1.2`, z just in front of
   the body) so room light never tints them. Under them a batch rect with LOW `emis` (7–40) feeds a 1 px bloom ring;
@@ -1398,7 +1365,7 @@ Wiring: the scene factory in `main.js` returns `{ camera, enter() { /* bake, env
 |---|---|
 | facing turn | 7 ticks through a narrowed view (rate 0.22, min 0.34); a creature yaw 12–16 ticks; urgent actions snap |
 | blink | 6 ticks (100 ms) every 180–360 ticks (3–6 s), from `hash01(tick + seed)` |
-| idle | breath 2.4 s, gust on a chain every 3–4 s, look-round after a few seconds; never still > 20 ticks. Give idle motions unrelated periods: when their slow peaks coincide nothing moves (measured: 22 still ticks → 12 after shifting one phase) |
+| idle | breath 2.4 s, gust on a chain every 3–4 s, look-round after a few seconds; never still > 20 ticks. Give idle motions unrelated periods: when their slow peaks coincide nothing moves |
 | jump anticipation | physics leaves at once; tick 1 draws the crouch ON the launch floor, tick 2 neutral, then sprung stretch |
 | landing | squash 2 + 3 ticks; tail / cape whip 2 ticks after touchdown |
 | strike | 2 wind-up, 4 active, ~10 recovery; slash trail visible ~6 ticks |
@@ -1407,24 +1374,21 @@ Wiring: the scene factory in `main.js` returns `{ camera, enter() { /* bake, env
 | afterimages | capture every 3–4 ticks, life 14, 3 slots, drawn just behind the figure |
 | telegraph | ≥ 0.3 s (18 ticks), lock the aim before the end (`createTelegraph`, `telegraphTick` → TG_LOCK / TG_DONE) |
 | contact moment | the action returns ticks-to-contact and fires an event ON that tick; the world reacts then, light ramps 6–10 ticks with ~10 % overshoot |
-| wing toggle | every 3 ticks (10 Hz), offset per animal |
-| prop appearing | ≤ 1/6 of it per tick |
 
 ## 13. Per-tick no-pop rules
 
 | band | limit |
 |---|---|
-| body box width change | ≤ 4 px per tick (a one-tick mirror flip measured 9) |
+| body box width change | ≤ 4 px per tick |
 | body box height change | ≤ 3 px per tick |
 | eye travel | ≤ 4 px per tick |
 | prop appearing | ≤ 5 px per tick |
-| planted foot | 0 px slide, counted on drawn pixels (a plant flag hid a 4 + 2 px skate) |
+| planted foot | 0 px slide, counted on drawn pixels |
 | ground row | a foot touches it only on planted ticks |
 | idle stillness | ≤ 20 ticks without a changed pixel |
 | visibility | the figure is drawn on 60/60 ticks; two legs visible on ≥ 80 % of run ticks |
 
-Measure, do not eyeball: the rig is Node-safe, so the band check below needs no browser (measured on one walker: width ≤ 2,
-height ≤ 1, eye ≤ 3, still ≤ 12 ticks). For drawn frames: `record.mjs --frames <dir>`, `refkit.mjs crop … --scale 4`,
+Measure, do not eyeball: the rig is Node-safe, so the band check below needs no browser. For drawn frames: `record.mjs --frames <dir>`, `refkit.mjs crop … --scale 4`,
 `refkit.mjs sheet` of the crops, and `record.mjs --motion` for flicker.
 
 ```js
@@ -1432,7 +1396,7 @@ height ≤ 1, eye ≤ 3, still ≤ 12 ticks). For drawn frames: `record.mjs --fr
 import { createWalker } from './chars.js';
 const fig = createWalker(110, 150, 70, 170), L = fig.G.list, s = fig.s;
 let prev = null, dw = 0, dh = 0, eye = 0, still = 0, longest = 0, ex = 0, ey = 0;
-for (let t = 0; t < 60 * 20; t++) {                     // 20 s: walks, stops, idles, turns
+for (let t = 0; t < 60 * 20; t++) {  // 20 s: walks, stops, idles, turns
   fig.step(1 / 60);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, key = `${s.rx},${s.eyeX},${s.eyeY},${Math.round(s.bagX)},${Math.round(s.bagY)}`;
   for (let i = 0; i < L.n; i++) key += `|${L.rx[i]},${L.ry[i]},${L.rw[i]},${L.rh[i]},${L.key[i]}`;
@@ -1453,12 +1417,11 @@ process.exitCode = dw > 4 || dh > 3 || eye > 4 || longest > 20 ? 1 : 0;
 
 ## 14. Reference video to numbers
 
-Period, extremes, timing between them and the order of parts are read off a clip the same way for a body as for any
-shape: `references/motion.md` (Timing from observation), with `motionFromSamples` to fit tracked samples and
-`refkit.mjs frames` to cut the clip into a sheet. Getting or generating a clip: `references/references.md` (Motion
+Period, extremes, timing and the order of parts are read off a clip as for any shape: `references/motion.md` §6
+(`motionFromSamples`, `refkit.mjs frames`); getting or generating a clip: `references/references.md` (Motion
 references from video). For a body, read three more things: which limb is planted in each frame (the stance share),
-how far the root rises and falls (as a share of the height, §5), and what trails (hair, cloth, a tail: §10). A clip is
-the authority for phase order and relative amplitude only; in a game, gameplay numbers override its timing.
+how far the root rises and falls (§5), and what trails (§10). In a game, gameplay numbers
+override a clip's timing.
 
 ## 15. Gotchas
 
@@ -1468,6 +1431,7 @@ the authority for phase order and relative amplitude only; in a game, gameplay n
 - `fig.z(x)` stays set until the next `z` call: a mass drawn after a far leg at `z(-6)` slides off centre in every
   view but the profile. Call `fig.z(0)` before each centred mass.
 - `fx` styles are reset each frame; batch styles at `begin()` too; hoisted objects must be re-applied every draw.
+- A part of yours that is gone from the front and back views lacks `fig.solid(k)` (§19).
 
 ## 16. Flying creatures: wings and flight paths
 
@@ -1529,7 +1493,7 @@ const S_FIG = makeStyle({ z: Z.HERO, occ: 0, emis: 0, emisGI: null, outline: nul
 export function createFlyer(o) {
   const fig = createFigure({
     size: [110, 110], outline: OUT, light: [-0.55, -0.83], root: [55, 70],
-    parts: {                                              // primaries BEFORE their wing: the coverts lie over them
+    parts: {  // primaries BEFORE their wing: the coverts lie over them
       primFar: { ramp: QUILL, dim: 1 }, wingFar: { ramp: PLUME, dim: 1 }, tail: { ramp: PLUME, dim: 1 },
       legs: { ramp: BILL, dim: 1 }, body: { ramp: PLUME, pattern: (u, v) => (v < 9 && u > -3 ? 1 : 0) },
       head: { ramp: PLUME }, beak: { ramp: BILL, base: 2 }, primNear: { ramp: QUILL }, wingNear: { ramp: PLUME },
@@ -1538,7 +1502,7 @@ export function createFlyer(o) {
   const P = fig.part;
   const near = createWing({ arm: 9, hand: 8, chord: 7, primaries: 5, primLen: 13, lean: -0.45 });
   const far = createWing({ arm: 9, hand: 8, chord: 6, primaries: 5, primLen: 12, lean: 0.25 });
-  const path = createFlightPath();                        // built once: perch → up and out → one circle → back
+  const path = createFlightPath();  // built once: perch → up and out → one circle → back
   pathMove(path, o.perchX, o.perchY);
   pathArc(path, o.perchX + 160, o.perchY - 86, 30);
   pathCircle(path, o.perchX + 240, o.perchY - 86, 80, 56, 1, 1);
@@ -1552,7 +1516,7 @@ export function createFlyer(o) {
   function pose(t) {
     loopFlight(FS, path, t, o.T, { t0: 1.2, t1: 6.6, accel: 0.6, decel: 0.9, flapHz: 3.2, climbHz: 5, flareTime: 0.45 });
     flapAt(FL, FS.flap);
-    const g = FS.glide, fl = FS.flare;                    // flap ↔ glide ↔ flare: blend toward the held poses
+    const g = FS.glide, fl = FS.flare;  // flap ↔ glide ↔ flare: blend toward the held poses
     const elev = (FL.elev * (1 - g) + 0.12 * g) * (1 - fl) + 0.95 * fl;
     const vel = FL.vel * (1 - g) * (1 - fl) - 0.7 * fl, fan = (FL.fan * (1 - g) + 0.55 * g) * (1 - fl) + fl;
     const legs = 1 - FS.air * (1 - fl), spread = 2 + 3 * fl;
@@ -1562,12 +1526,12 @@ export function createFlyer(o) {
     fig.z(-3); wingPose(far, 3, 15, elev + 0.05, vel, FS.open, fan * 0.85); wingToFigure(fig, far, P.primFar, P.wingFar, 1.1);
     fig.z(0);
     TU[0] = -5; TV[0] = 15; TU[1] = -19; TV[1] = 13 + spread; TU[2] = -20; TV[2] = 10 - spread * 0.6; TU[3] = -5; TV[3] = 9;
-    fig.poly(TU, TV, 4, P.tail);                          // the tail fans out on the flare
-    for (let k = 0; k < 2; k++) {                         // legs down when perched or landing, tucked in flight
+    fig.poly(TU, TV, 4, P.tail);  // the tail fans out on the flare
+    for (let k = 0; k < 2; k++) {  // legs down when perched or landing, tucked in flight
       fig.z(k ? -2 : 2);
       fig.capsule(2 - 2 * k, 8, 2 - 2 * k - 4 * (1 - legs), 8 - 7.5 * legs, 1.2, 1, P.legs);
     }
-    fig.z(0); fig.solid(0.85);                            // round body and head: they stay wide through a turn
+    fig.z(0); fig.solid(0.85);  // round body and head: they stay wide through a turn
     fig.ellipse(0, 13, 10, 6.5, P.body, 0.12); fig.ellipse(8.5, 18, 5, 4.6, P.head);
     fig.solid(0); fig.poly(BU, BV, 3, P.beak);
     fig.z(3); wingPose(near, 1.5, 15, elev, vel, FS.open, fan); wingToFigure(fig, near, P.primNear, P.wingNear, 1.25);
@@ -1584,7 +1548,7 @@ export function createFlyer(o) {
 ```
 
 Wiring: `PLUME`, `QUILL`, `BILL` into `buildPalette({ ramps })`; `const bird = createFlyer({ perchX: 140, perchY: 236,
-floorY: 300, T: 8 })` (draw the perch itself in the bake); in `render(r)`: `bird.pose(r.time); bird.draw(r);`. Eyes and
+floorY: 300, T: 8 })`; in `render(r)`: `bird.pose(r.time); bird.draw(r);`. Eyes and
 a blink go on top as in §3. To check a stroke, draw it as a pose sheet (§19): one cell per `flap` phase 0, 1/8 … 7/8.
 
 ## 17. Metal and glossy materials
@@ -1613,16 +1577,14 @@ halfway between the light and the viewer shows, and it moves when the light or t
 // build time (rest space of the figure): a helmet dome, a breastplate, an arm plate
 const GL = createGlints(64), FX_GLINT = { blend: /** @type {const} */ ('add'), lit: false, gain: 1.3, z: Z.HERO - 0.008 };
 glintDome(GL, 1, 54, 8, 6.5); glintDome(GL, 1, 33, 9, 8.5); glintTube(GL, 5, 37, 9, 27, 3);
-const STEEL = rampFrom([0x08090c, 0x1a1d24, 0x343a44, 0x565e6a, 0x7c848e, 0xa4aab2], 8);   // PLACEHOLDER
-const check = rampUnderLight(STEEL, [1.9, 1.05, 0.45], { fill: [0.2, 0.2, 0.24] });       // { distinct: 8, clipped: 1 }
+const STEEL = rampFrom([0x08090c, 0x1a1d24, 0x343a44, 0x565e6a, 0x7c848e, 0xa4aab2], 8);  // PLACEHOLDER
+const check = rampUnderLight(STEEL, [1.9, 1.05, 0.45], { fill: [0.2, 0.2, 0.24] });  // { distinct: 8, clipped: 1 }
 // render, after fig.draw(r.batch, x, y):
 r.fx.style(FX_GLINT);
 glintsDraw(r.fx, fig, GL, x, y, { x: lampX, y: lampY, h: 30, reach: 150 }, 0xfff0d8, 0.45, 16, true);
 ```
 
-Measured with a warm lamp 40 px from the figure: a bright warm ramp kept 3 of 7
-steps under the lamp and read as one orange; the low-chroma ramp above keeps 7 of 8, with `finish: 'metal'` and 1–3
-glints it reads as steel. Gloss (`finish: 'gloss'`) is for lacquer, enamel, wet skin: matte bands plus one narrow lit
+Gloss (`finish: 'gloss'`) is for lacquer, enamel, wet skin: matte bands plus one narrow lit
 band; give it a glint or two, not the metal treatment.
 
 ## 18. Soft shadows for figures
@@ -1632,52 +1594,56 @@ tested so they fall only on what lies behind the figure:
 
 | helper | what | z |
 |---|---|---|
-| `contactShadow(fx, x, groundY, w, z, lift = 0, alpha = 0.5, steps = 3)` | `steps` nested ellipses under the feet, darkest at the core; shrinks and fades with `lift` (px above the ground: jumps, flight) and is gone at 1.5 × w | just behind the figure: its z + 0.004 |
+| `contactShadow(fx, x, groundY, w, z, lift = 0, alpha = 0.5, steps = 3, color = 0x000000, full = false)` | the LOWER half of `steps` nested ellipses, as 1 px fx rows from the ground row down, darkest at the core: it stays on the floor and never climbs a wall or a background behind the feet (`full: true`: the whole ellipse, for a floor seen from above); shrinks and fades with `lift` (px above the ground: jumps, flight) and is gone at 1.5 × w. The rigs' own: `shadow: true` (this), `'full'`, `false` | just behind the figure: its z + 0.004 |
 | `wallShadow(fx, fig, x, y, lightX, lightY, z, depth = 0.6, alpha = 0.55, reach = 160)` | the figure's silhouette projected from a near point light onto the wall behind (P → L + (P − L)·(1 + depth)), with a larger half-strength penumbra; fades out at `reach` px from the light | just in front of the wall: `Z.WALL − 0.004` |
 | `floorShadow(fx, x, groundY, w, H, lightX, lightY, z, alpha = 0.45, reach = 200, maxLen = 3)` | cast ALONG the floor away from a point light: the head's shadow lands at x + (x − lx)·H / (hL − H) (hL = the light's height above the floor), so a fire or a low lamp throws a long tapered band, a light overhead a short one; capped at `maxLen` × H, fades out at `reach`; returns the length | just behind the figure: its z + 0.004 |
 
 `depth` = how far the wall is behind the figure divided by how far the light is in front of it: 0.3 a figure against
 the wall (a tight shadow), 1 a figure in the middle of the room (a big, far shadow). The shadow is translucent black
-mixed BEFORE the palette snap: below ~0.35 alpha the snap can swallow it on a lit wall (measured: 0.35 was invisible,
-0.6 read as a soft shadow). Width w of a contact shadow: ≈ 0.5 H for a biped, the body length for a four-legged one.
+mixed BEFORE the palette snap: below ~0.35 alpha the snap can swallow it on a lit wall (0.6 reads as a soft shadow). Width w of a contact shadow: ≈ 0.5 H for a biped, the body length for a four-legged one.
 Call both after `fig.finish()`; they are allocation-free. On a side-view floor (a thin ground strip with a background
 layer right above it) set a receiver band first, `r.fx.style({ on: [z0, z1] })`, and draw at `Z.SURFACE − 0.01`, so
-the shadow stays on the ground and never smudges the frozen background (`scenes.md` §8.25).
+the shadow stays on the ground and never smudges the frozen background (`scenes.md` §8.25). (The contact
+shadow needs the band only against what lies under the ground row.)
 
 ## 19. Views, model sheets, turnarounds, actor boxes
 
 A model sheet shows a character from the front, three-quarter, side and back, then an action strip, all at one scale.
-Each view must read as DRAWN from that angle: two eyes and a centred face from the front, no face and the back of the
-head from behind, paired limbs beside the body, not a narrowed profile.
+Each view must read as DRAWN from that angle, not as a narrowed profile, and the figure check measures it (the look
+items in the table; `view-drawn` in views with |`fig.front`| ≥ 0.85, on bodies from a plan, from 40 px of height).
 
-**Design before code (3–5 min).** For each view list what it must show: the silhouette's widest part, which features
-face the camera (eyes, a chest panel, a bill), what belongs to the back (a shell, a pack, a vent, a tail fan), the
-lateral places (shoulders, hips, eyes) and each mass's width across against its depth. Thumbnail the four silhouettes
-in black at 1× first; if the front and the side have the same outline, change a mass's `across`. With a generator
-allowed by the brief, a locked turnaround concept is the target (`references.md` §3).
+**Design before code (3–5 min).** Per view, list what it must show: the silhouette's widest part, what faces the
+camera (eyes, a chest panel, a bill), what belongs to the back (a shell, a pack, a tail fan), the lateral places and
+each mass's width across against its depth. Thumbnail the four silhouettes in black at 1×: if front and side share
+an outline, change a mass's `across`.
 
 **The views.** `pose.yaw` on `createBiped`, `createQuadruped` and `createPlan` (or `fig.begin({ yaw })`) sets a view:
 `VIEWS.front` (π/2), `threeQuarter` (π/4), `side` (0), `threeQuarterBack` (−π/4), `back` (−π/2), and the same facing
 left (`sideLeft`, `threeQuarterLeft`, `threeQuarterBackLeft`). `turnaroundView(i, n, out)` gives the standard sets:
 n = 4 front, 3/4, side, back; n = 5 adds the 3/4 back; n = 8 walks all the way round; `out.label` names each.
-(`turnaround(i, n)` is a width sweep 1 … 0 … −1: it never shows a back.)
 
 | what a view needs | how the body plans do it | in your own parts (`add`) |
 |---|---|---|
-| paired parts beside the body | arms at ±the shoulders' half-width, legs at ±the hips', eyes at ±a third of the head (`fig.z`) | `fig.z(±w)` before each side's shape, `fig.z(0)` after |
+| paired parts beside the body (`side-parts`) | arms at ±the shoulders' half-width (their hands round masses), legs at ±the hips', eyes at ±a third of the head (`fig.z`) | `fig.z(±w)` before each side's shape, `fig.z(0)` after; an ellipse or poly there is wrapped in `fig.solid(k)` (k = width across / depth along u: 0.3–0.5 a flat bag or plate) or it is 0–1 px wide from the front and back (capsules keep their radius); its pattern is read round its own middle, mirrored on the −z twin |
 | masses as wide as they really are | `solid(k)`: torso 1.15, head 0.95, plan bodies `across` | `fig.solid(k)` before the mass |
-| a face only from the front half | eyes show while `fig.depth(eye) > 0`; nose and `over` panel hidden from the back | `if (fig.front > -0.2)` |
-| the back of the head, a shell, a pack from behind | hair covers the head while `front < -0.25`; a plan's head goes behind its body | draw it in `'back'`, and in `'front'` while `fig.front < -0.2` |
+| a face only from the front half (`view-drawn`) | both eyes ON the head from the front, none from the back (`fig.depth(eye) > 0`); nose and `over` panel hidden from the back; a snout or muzzle hangs under the eye line in front and goes behind the head at the back | `if (fig.front > -0.2)`; a face part is drawn before the head while `fig.front < -0.2` |
+| both legs and their feet, front and back (`view-drawn`) | a pair's roots sit apart across the body (the z of `at`); a foot or shoe is drawn wider than the leg while \|`fig.front`\| > 0.75 (a plan's `foot: [len, r, across]`); its width is read from the silhouette at the ground, so a part of yours drawn on it counts | `fig.z(z); fig.solid(across / len); fig.ellipse(…)` |
+| near and far thin limbs told apart (`limb-split`) | a pair with a joint radius under 3 px (a plan's, a biped's, a quadruped's) draws the far twin 2 ramp steps down (`far: { dim, ramp }`), 1 from the front and back (§4, `dim`) | the far part `dim` 2 below the near one, or a ramp of another hue (`figureCheck(fig, { pairs: [[near, far]] })` measures yours) |
+| marks that hold (`marks-hold`) | a `pattern` adds steps to the form tone and clamps at the ramp's ends (§0.7) | 2+ px and two steps off the tone under it, in shade too: `base: 3` on 5–6 colours, or a darker part on top |
+| the back of the head, a shell, a pack from behind | hair covers the head while `front < -0.25`; a plan's head goes behind its body | draw it in `'back'`, and in `'front'` while `fig.front < -0.2`, inside `fig.solid(k)` (without it an ellipse or poly has no px from behind) |
 | one light for every cell | `sheetEnv()` | the figures' `light` = the sheet's `key` |
 
 ```js
 // sheet.js — a model sheet: the standard views on the top row, a walk strip on the bottom row, one rig.
 import { createPoseSheet, createSheetCell, sheetCell, turnaroundView, sheetEnv } from './engine/pixelcore.js';
-import { createWalker } from './walker.js';                 // §0.7 (any body plan works the same way)
+import { createWalker } from './walker.js';  // §0.7 (any body plan works the same way)
 
-export const SHEET_ENV = sheetEnv({ key: [-0.55, -0.83] });   // renderer.setEnvironment({ palette, ...SHEET_ENV })
+export const SHEET_ENV = sheetEnv({ key: [-0.55, -0.83] });  // renderer.setEnvironment({ palette, ...SHEET_ENV })
 const S = createPoseSheet({ cols: 5, rows: 2, view: [640, 360], pad: 10, label: 12 }), C = createSheetCell();
 const V = { yaw: 0, label: '' }, walker = createWalker();
+// a box per cell, <name>:<view>: walker:front … walker:walk-5
+const NAMES = Array.from({ length: S.n }, (_, i) => (sheetCell(S, i, C),
+  `walker:${C.row ? `walk-${C.col + 1}` : turnaroundView(C.col, S.cols, V).label.replace(/\W+/g, '-')}`));
 
 /** @param {any} r renderer (inside render) */
 export function renderSheet(r) {
@@ -1685,31 +1651,47 @@ export function renderSheet(r) {
   for (let i = 0; i < S.n; i++) {
     sheetCell(S, i, C);
     if (C.row === 0) { turnaroundView(C.col, S.cols, V); p.yaw = V.yaw; p.mode = 'stand'; p.stride = 0; }
-    else { p.yaw = NaN; p.turn = 1; p.mode = 'walk'; p.stride = C.col / S.cols; }   // fixed phases through one stride
-    R.build(); R.draw(r, C.x, C.floor);
+    else { p.yaw = NaN; p.turn = 1; p.mode = 'walk'; p.stride = C.col / S.cols; }  // fixed phases through one stride
+    R.build(); R.draw(r, C.x, C.floor, undefined, NAMES[i]);  // the 5th argument: this call's actor box
   }
 }
 ```
 
 Labels (`V.label`) go in `drawUi` with `uiText` at `C.lx, C.ly`. Cells are ~116 × 165 px here: a body up to ~110 px wide
 and ~130 px tall. A character sheet's figures stand ≥ 80 px where the cells allow (`FIGURE_MIN_H.closeup`), never
-under 40.
-
-**Light a sheet with `sheetEnv()`**: ambient ≈ 0.34, one soft directional key, no fog, no point lights, and the
-sun's depth shadows and cast shadows OFF. With the scene's default sun every figure dropped a soft dark offset copy of
-itself on the plain backdrop (`shadowStrength 0` removes it). A sheet lit by a scene lamp came out
-warm on the left and cool on the right. A carried light (a lamp, a glowing lens) on a sheet: keep its emitter pixels,
-drop its cast light, or it paints rings round each cell.
+under 40. `round.mjs` prints each view's share of its cell's height: one box per cell, the cell the frame over the
+grid of the page's `inspect()` `{ views, cells }` (else read from the boxes).
 
 **Check each view**: `figureCheck(R.fig, { role: 'closeup' })` after each cell's `build()` (sizes, head share, flat
-parts), and look at a 3–4× crop of the row beside `gallery/source/creature-closeup` at the same scale.
+parts, the view rows above), and look at a 3–4× crop of the row beside `gallery/source/creature-closeup` at the same scale.
 
 **Actor boxes** let scripts crop the moving actor instead of guessing where it is. In `render`, after drawing:
-`actorBoxFrom('hero', fig, x, y, r.time)` (from `fig.bounds`) or `actorBox('hero', x, y, w, h, r.time)` for anything
-drawn another way. `actorBoxes()` returns every box reported so far as `{ name, x, y, w, h, t }` (the live objects:
-the last value per name; `t` tells a stale box from this frame's). Hand them to the page contract through the scene:
-`boxes() { return actorBoxes(); }`. Then `__px.boxes()` returns them (with view px `vx, vy`), `shot.mjs --box hero`
-writes a crop round the hero, and `round.mjs --box hero` adds that crop to the round sheet (`framework.md` §13).
+`actorBoxFrom('hero', fig, x, y, r.time)` (it keeps a copy of the figure's cells, so the lit check reads the silhouette
+drawn at THAT box) or `actorBox('hero', x, y, w, h, r.time)` for anything drawn another way. ONE NAME IS ONE BOX, the
+last reported: a sheet names a box per cell. `actorBoxes()` returns them as `{ name, x, y, w, h, t }` (`t` tells a
+stale box). Give them to the page through the scene, `boxes() { return actorBoxes(); }`: `__px.boxes()`
+then returns them (with view px `vx, vy`), `shot.mjs --box hero` writes a crop, and `round.mjs --box walker:side`
+adds it to the round sheet (`framework.md` §13).
+
+### 19.1 The sheet page
+
+`new-project.mjs <dir> --kind character` copies `assets/pages/character.js` as `main.js`. A sheet has no
+`plan.json`, no `layerStack`, no `keyLight`, no fog and no point lights:
+
+- **Paper.** The palette holds the figure's ramps and a neutral PAPER ramp (10 steps). ONE baked layer: a backdrop
+  at `Z.WALL` with `occ: 0` (`occ: 255` puts every figure in shade; with no layer the sheet light's dark sky
+  shows) and, under each row, a floor band one step darker at `Z.SURFACE`, `occ: 0`.
+- **Light.** `setEnvironment({ palette, ...sheetEnv({ key }) })`: ambient and one soft key, the sun's depth and cast
+  shadows off (a scene's sun drops a dark copy of each figure on the paper, a scene lamp tints one side of it).
+  A carried light keeps its emitter px and drops its cast light.
+- **Floor.** The contact shadow stays on the floor band: it starts on the ground row and goes down, so none lands
+  on the backdrop (`r.fx.style({ on: FLOOR_BAND })` in the page keeps it off anything else).
+  A sheet with no floor: `shadow: false`.
+- **Cells and boxes.** 4 views over a walk strip (2 strides in a 4 s loop), one rig per cell, created WITHOUT
+  `name`; each cell reports its own box, `actorBoxFrom('figure:<view>', …)`: `figure:front`, `figure:3-4`,
+  `figure:side`, `figure:back`, `figure:walk-1` … (`round.mjs --box figure:front`).
+- **Side parts.** A part you add at `fig.z(±w)` or on the back is wrapped in `fig.solid(k)`, or the front and back
+  cells lose it.
 
 ## 20. Flags, banners, sails, sheets, sashes: wave cloth
 
@@ -1717,21 +1699,21 @@ Most cloth in a frame only has to ripple in wind and read as cloth: a flag, a pe
 curtain, a sash tail. `createWaveCloth` is a small grid moved by travelling waves in closed form, with one ramp step
 per cell from the fold's facing: folds read as bands of tone, the cloth foreshortens where it turns, the free edges
 ripple together. No simulation, so it loops (pass a cycle value) and costs one quad per cell. Use the verlet cloth
-above only when the cloth must react to things (a hit, a body pushing through it).
+above only when the cloth must react to things.
 
 | cloth | `pin` | settings that work |
 |---|---|---|
 | flag or banner on a pole, strong wind | `'left'` | cells 3–5 px; `amp` 0.1 × w, `waves` 1.2–1.6, `sag` 0.1–0.15 |
 | pennant, streamer, long thin flag | `'left'` | 3 rows; `waves` 1.5–2, `sag` 0.25 |
 | a flag in almost no wind | `'left'` | `amp` 0.05 × w, `waves` 0.6, `sag` 0.6 |
-| hanging banner, sheet on a line, curtain | `'top'` | `amp` 1.5–3 px, `waves` 0.9–1.2, `swing` 2–3 px with `swingPhase` |
-| sail, a cloth bulging in a draught | `'top'` | `belly` 5–8 px, `amp` 1–2 |
+| hanging banner, sheet on a line, curtain | `'top'` | `amp` 0.1–0.15 × w (the default, 0.12 × h, is flat on a cloth far wider than tall), `waves` 0.9–1.2, `swing` 2–3 px with `swingPhase` |
+| sail, a cloth bulging in a draught | `'top'` | `belly` 0.1–0.13 × w, `amp` 0.03 × w |
 | sash tail, streamer, ribbon, reins | `waveStrip` + `ribbonDraw` | 8–10 points, width 3–5 px, `twist` 1–1.5 |
 
 ```js
 // a flag on a pole and a sash tail streaming from a figure's neck; every motion whole cycles per T-second loop
 import { createWaveCloth, waveClothAt, waveClothDraw, waveStrip, ribbonDraw, cycle, makeStyle, rampFrom, Z } from './engine/pixelcore.js';
-const FLAG = rampFrom([0x2a0c0c, 0x5e1a16, 0x9a3424, 0xd0603a, 0xf0a070], 6);   // PLACEHOLDER, 5–6 steps
+const FLAG = rampFrom([0x2a0c0c, 0x5e1a16, 0x9a3424, 0xd0603a, 0xf0a070], 6);  // PLACEHOLDER, 5–6 steps
 const S_CLOTH = makeStyle({ z: Z.PROP, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
 const flag = createWaveCloth({ cols: 10, rows: 6, w: 40, h: 24, pin: 'left' });
 const XS = new Float32Array(10), YS = new Float32Array(10);
@@ -1742,8 +1724,8 @@ const SASH = { twist: 1.5, cyc: 0 };
 function drawCloth(r, T) {
   const b = r.batch;
   b.style(S_CLOTH);
-  waveClothAt(flag, cycle(r.time, T, 3), WIND);           // 3 waves pass per loop
-  waveClothDraw(b, flag, 61, 42, FLAG, FLAG_DRAW);         // a lighter stripe rides the folds
+  waveClothAt(flag, cycle(r.time, T, 3), WIND);  // 3 waves pass per loop
+  waveClothDraw(b, flag, 61, 42, FLAG, FLAG_DRAW);  // a lighter stripe rides the folds
   // the sash: from the neck knot, streaming behind a figure facing right, drooping a little
   waveStrip(XS, YS, 10, 120, 190, -1, 0.15, 34, 3, 1.2, cycle(r.time, T, 4), 6);
   SASH.cyc = cycle(r.time, T, 2); ribbonDraw(b, XS, YS, 10, 5, 3, FLAG, SASH);

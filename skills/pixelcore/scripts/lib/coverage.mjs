@@ -385,3 +385,407 @@ export function coverageWhy(cov, lim = COVER) {
   if (dt) parts.push(dt);
   return parts.join('; ');
 }
+
+// ---------------------------------------------------------------- motion measures of the look list
+// record.mjs --motion / --check runs these over a clip shot with a still camera:
+//   cadence        a region that changes in HELD steps at a steady rate: are its holds all the same length?
+//   moverTravel    a named mover's box: does any of its change reach 2 px across?
+//   travelTracker  the same box over the frames: does its content go 2 px, or is every change an edge going 1 px?
+//   markTracker    a character clip: does a small one-colour mark keep one silhouette while it stays in place?
+
+/**
+ * Limits of the motion measures. tile: the cadence tile in px at a 360 px shorter side (it scales with the frame);
+ * minSteps: changes a tile needs to be read as a stepper; minHold: the mean hold, in frames, from which a region
+ * counts as moving in held steps; minTiles: tiles that must change only on one stepper's frames to be a region
+ * worth a verdict (a part, not a mote); jump: the share of a region's steps on which something in it moves 2 px or more
+ * at once, from which it counts as moving in held steps (under it, it creeps); limp: holds of n and n + 1 frames are called uneven up to this n (4 and 5 frames
+ * differ by a quarter, 11 and 12 by a tenth: said, not failed); travel: px a mover's change must reach across to
+ * read as motion at 1x; markShare: a mark may hold this share of the clip's px at most (markMin px at least are
+ * allowed); markAspect: its box is no longer than this many times its width; markSeen: it must show in this share of
+ * the frames; markShapes / markChange: a mark with this many silhouettes that changes in place on this share of the
+ * frame steps is not rigid.
+ */
+export const MOTION = Object.freeze({ tile: 16, minSteps: 4, minHold: 2, minTiles: 3, jump: 0.5, limp: 5, travel: 2, markShare: 0.0012, markMin: 16, markAspect: 3, markSeen: 0.9, markShapes: 3, markChange: 0.25 });
+
+/** The cadence tile for a W x H frame, px (MOTION.tile at a 360 px shorter side, 4 at least). @param {number} W @param {number} H */
+export const cadenceTile = (W, H) => Math.max(4, Math.round((MOTION.tile * Math.min(W, H)) / 360));
+
+/**
+ * Which tiles of two same-size frames differ (a still camera), and how: out[ty * cols + tx] is 1 where any px of the
+ * tile changed and 2 where the changed px hold a 2x2 block (something there jumped 2 px or more; a shape that crept
+ * 1 px leaves lines 1 px thick). cols = ceil(W / tile).
+ * @param {{ width: number, height: number, data: Uint8Array }} a @param {{ width: number, height: number, data: Uint8Array }} b
+ * @param {number} tile px @param {Uint8Array} out ceil(W / tile) * ceil(H / tile) cells, cleared first @returns {Uint8Array} out
+ */
+export function tileChanges(a, b, tile, out) {
+  const W = a.width, H = a.height, cols = Math.ceil(W / tile), A = a.data, B = b.data;
+  let prev = new Uint8Array(W), cur = new Uint8Array(W);
+  out.fill(0);
+  for (let y = 0; y < H; y++) {
+    const row = Math.floor(y / tile) * cols;
+    for (let x = 0, p = y * W * 4; x < W; x++, p += 4) {
+      const ch = A[p] !== B[p] || A[p + 1] !== B[p + 1] || A[p + 2] !== B[p + 2] ? 1 : 0;
+      cur[x] = ch;
+      if (!ch) continue;
+      const t = row + Math.floor(x / tile);
+      if (x > 0 && cur[x - 1] && prev[x] && prev[x - 1]) out[t] = 2;
+      else if (!out[t]) out[t] = 1;
+    }
+    const sw = prev; prev = cur; cur = sw;
+  }
+  return out;
+}
+
+/**
+ * Is a rising list of frame indices one steady rate sampled on whole frames (index j = floor(phase + j * rate) for
+ * some rate and phase)? Eased motion, one-off events and two movers in one place are not.
+ * @param {number[]} idx
+ */
+export function steadySteps(idx) {
+  let lo = -Infinity, hi = Infinity;
+  for (let i = 0; i < idx.length; i++) for (let j = i + 1; j < idx.length; j++) {
+    const d = idx[j] - idx[i], n = j - i;
+    if ((d - 1) / n > lo) lo = (d - 1) / n;
+    if ((d + 1) / n < hi) hi = (d + 1) / n;
+    if (lo >= hi) return false;
+  }
+  return true;
+}
+
+/**
+ * The cadence of everything that moves in held steps. Per tile, the frame steps on which it changed. A tile that
+ * changes MOTION.minSteps times or more, with a mean hold of MOTION.minHold frames or more, at one steady rate
+ * (steadySteps) is a CLOCK: the steps of one part. Every tile that only ever changes on a clock's steps belongs to
+ * it (a spoke sweeps through a tile for part of the turn; the middle changes on every step); the tiles of one clock are
+ * a region, read when it holds MOTION.minTiles tiles or more and JUMPS: on MOTION.jump of its steps or more
+ * something in it moves 2 px or more at once (tileChanges' 2). A body that creeps 1 px at a time is the finest motion
+ * there is and is not a held step. A region's cadence is EVEN when every hold is the same number of frames. A steady
+ * rate that is not a whole number of frames per step gives holds of n and n + 1 frames in turn: up to
+ * n = MOTION.limp that shows as a limp and fails; longer holds that differ by one frame are `slight` (said, not
+ * failed).
+ * @param {Uint8Array[]} steps one tileChanges result per frame step, in order
+ * @param {{ cols: number, rows: number, tile: number, frames?: number }} o frames: the clip's frame count (to say how
+ *   many steps an even hold gives)
+ * @returns {{ regions: { tiles: number, x: number, y: number, steps: number, per: number, intervals: number[], even: boolean, limp: boolean }[],
+ *   uneven: number, slight: number, ok: boolean, measure: string }} regions: largest first, x, y = the middle of the
+ *   region in px, per: mean frames per step, intervals: the first holds; uneven: regions that limp; slight: uneven
+ *   regions past MOTION.limp; measure: one phrase for the look row
+ */
+export function cadence(steps, o) {
+  const S = steps.length, T = o.cols * o.rows;
+  /** @type {number[][]} */ const idx = [];
+  for (let t = 0; t < T; t++) { /** @type {number[]} */ const a = []; for (let s = 0; s < S; s++) if (steps[s][t]) a.push(s); idx.push(a); }
+  const per = (/** @type {number[]} */ a) => (a[a.length - 1] - a[0]) / (a.length - 1);
+  // clocks: the tiles that step steadily, the one with the most steps first
+  const clocks = [];
+  for (let t = 0; t < T; t++) if (idx[t].length >= MOTION.minSteps && per(idx[t]) >= MOTION.minHold && steadySteps(idx[t])) clocks.push(t);
+  clocks.sort((a, b) => idx[b].length - idx[a].length || a - b);
+  const taken = new Uint8Array(T), regions = [];
+  for (const c of clocks) {
+    if (taken[c]) continue;
+    const on = new Uint8Array(S);
+    for (const s of idx[c]) on[s] = 1;
+    /** @type {number[]} */ const mine = [];
+    let x0 = o.cols, y0 = o.rows, x1 = -1, y1 = -1;
+    for (let t = 0; t < T; t++) {
+      if (taken[t] || !idx[t].length || !idx[t].every((s) => on[s])) continue;
+      taken[t] = 1; mine.push(t);
+      const tx = t % o.cols, ty = Math.floor(t / o.cols);
+      if (tx < x0) x0 = tx; if (tx > x1) x1 = tx; if (ty < y0) y0 = ty; if (ty > y1) y1 = ty;
+    }
+    if (mine.length < MOTION.minTiles) continue;
+    let jumps = 0;
+    for (const s of idx[c]) if (mine.some((t) => steps[s][t] === 2)) jumps++;
+    if (jumps < MOTION.jump * idx[c].length) continue;
+    /** @type {number[]} */ const iv = [];
+    for (let j = 1; j < idx[c].length; j++) iv.push(idx[c][j] - idx[c][j - 1]);
+    const p = per(idx[c]), even = iv.every((v) => v === iv[0]);
+    regions.push({ tiles: mine.length, x: Math.round(((x0 + x1 + 1) / 2) * o.tile), y: Math.round(((y0 + y1 + 1) / 2) * o.tile), steps: idx[c].length,
+      per: p, intervals: iv.slice(0, 12), even, limp: !even && Math.floor(p) <= MOTION.limp });
+  }
+  regions.sort((a, b) => b.tiles - a.tiles);
+  const bad = regions.filter((r) => r.limp), slight = regions.filter((r) => !r.even && !r.limp), w = bad[0], F = o.frames ?? 0;
+  const at = (/** @type {number} */ n) => `${n} frames a step${F && F % n === 0 ? ` (${F / n} steps in the clip's ${F} frames)` : ''}`;
+  const held = (/** @type {typeof regions} */ rs) => [...new Set(rs.flatMap((r) => r.intervals))].sort((a, b) => a - b).slice(0, 4).join(', ');
+  const evenN = regions.length - bad.length - slight.length;
+  const long = slight.length ? `${slight.length} region(s) in long holds that differ by one frame (${held(slight)})` : '';
+  const measure = w ? `steps of ${w.intervals.slice(0, 8).join(', ')} frames in the ${w.tiles} tiles round ${w.x},${w.y} (${w.per.toFixed(2)} frames a step); even at ${at(Math.floor(w.per))} or ${at(Math.ceil(w.per))}`
+      + (bad.length > 1 ? `; ${bad.length - 1} more region(s) step unevenly` : '')
+    : evenN ? `${evenN} region(s) move in held steps of a whole number of frames (${held(regions.filter((r) => r.even))})${long ? `; ${long}` : ''}`
+      : long || 'nothing moves in held steps at a steady rate';
+  return { regions, uneven: bad.length, slight: slight.length, ok: !bad.length, measure };
+}
+
+/**
+ * How far the change inside a rect reaches: the px of it that ever change and the side of the largest square of
+ * changed px (a body that moves 2 px sweeps an area 2 px across; an edge that creeps 1 px leaves a line 1 px thick).
+ * @param {ArrayLike<number>} heat per-px change count of the clip @param {number} W @param {number} H
+ * @param {number[]} rect x, y, w, h in px (clamped to the frame)
+ * @returns {{ px: number, area: number, across: number }} px: changed px in the rect; area: the rect's px; across: the
+ *   largest square of changed px, its side
+ */
+export function moverTravel(heat, W, H, rect) {
+  const x0 = Math.max(0, Math.floor(rect[0])), y0 = Math.max(0, Math.floor(rect[1])), x1 = Math.min(W, Math.ceil(rect[0] + rect[2])), y1 = Math.min(H, Math.ceil(rect[1] + rect[3]));
+  const w = Math.max(0, x1 - x0), h = Math.max(0, y1 - y0);
+  let px = 0, across = 0, prev = new Uint16Array(w + 1), cur = new Uint16Array(w + 1);
+  for (let y = 0; y < h; y++) {
+    cur[0] = 0;
+    for (let x = 0; x < w; x++) {
+      if (!heat[(y0 + y) * W + x0 + x]) { cur[x + 1] = 0; continue; }
+      px++;
+      const s = 1 + Math.min(prev[x], prev[x + 1], cur[x]);
+      cur[x + 1] = s;
+      if (s > across) across = s;
+    }
+    const t = prev; prev = cur; cur = t;
+  }
+  return { px, area: w * h, across };
+}
+
+/**
+ * Limits of the travel measure: store, the px of rect content kept per clip (4 bytes each, shared by its rects);
+ * work, the px compared per rect before it gives up (then the rect is not measured).
+ */
+export const TRAVEL = Object.freeze({ store: 1 << 22, work: 2e8 });
+
+/**
+ * Is the change of px k from state a to state b the work of an edge that went under MOTION.travel px? Either the px
+ * now shows the colour that lay that near it in a, along its row or its column (an edge crept over it, or the
+ * content shifted), or its own colour went to a changed px that near (it was left behind, and shows whatever lay
+ * under it, any colour).
+ * @param {Int32Array} a @param {Int32Array} b @param {number} k @param {number} x @param {number} y the px, in a
+ *   w x h state @param {number} w @param {number} h
+ */
+function edgeWent(a, b, k, x, y, w, h) {
+  const now = b[k], was = a[k];
+  for (let s = 1; s < MOTION.travel; s++) {
+    if (x >= s) { const q = k - s; if (a[q] === now || (b[q] === was && a[q] !== was)) return true; }
+    if (x + s < w) { const q = k + s; if (a[q] === now || (b[q] === was && a[q] !== was)) return true; }
+    if (y >= s) { const q = k - s * w; if (a[q] === now || (b[q] === was && a[q] !== was)) return true; }
+    if (y + s < h) { const q = k + s * w; if (a[q] === now || (b[q] === was && a[q] !== was)) return true; }
+  }
+  return false;
+}
+
+/**
+ * How far the content of each rect goes over a clip: the travel of a named mover. Feed every frame in order with
+ * add(); result() gives one row per rect.
+ * The px across (moverTravel) cannot tell a body that goes 2 px from one that lifts 1 px: a lit rim over a fill
+ * changes two rows of px when it rises one, and a shade that shifts inside a still outline changes a block of px
+ * while no edge of the body moves at all. What tells them apart is HOW each px changes between two states of the
+ * rect. Where an edge goes 1 px, every changed px takes the colour of the px next to it (edgeWent), played forward
+ * and played back. Where a body goes 2 px or more, the px 2 px past its old edge show a colour that was not next to
+ * them; where a thing appears in place (an eye that opens, a glint, a flame), its px show a colour that was not
+ * there at all. So a rect is FAINT by this measure only when every px of every block of change MOTION.travel
+ * across is, between ANY two of its states and in both orders, the work of an edge that went less. Anything else
+ * that large is seen, whatever made it, and counts as travel.
+ * What it does not tell: one px that shows travel passes the whole rect (a tail tip that goes 2 px carries a body
+ * whose breath is 1 px: `part` says how few px it was), and so does anything else that moves inside the rect (grass
+ * before the body, a shadow under it). Edges are followed along rows and columns: a 1 px creep on a diagonal counts
+ * as travel.
+ * The distinct states of each rect are kept (TRAVEL.store px in all) and compared pair by pair (TRAVEL.work px per
+ * rect); a rect past either limit is judged on what was compared when that already shows travel, else it is not
+ * measured (travel null).
+ * @param {number} W @param {number} H the clip's frame size
+ * @param {number[][]} rects x, y, w, h in px, each clamped to the frame
+ * @returns {{ add(img: { width: number, height: number, data: Uint8Array }): void,
+ *   result(): { travel: number | null, states: number, at?: number[], part?: number }[] }} travel: 0 when no px of the rect changes,
+ *   MOTION.travel when its content goes that far or farther (or changes in place that large), MOTION.travel - 1 when
+ *   every block of change is edges that go less (and when no change is that large), null when not measured; states:
+ *   the distinct states kept; at: the first px (x, y in the frame) that shows the travel; part: how many px of the
+ *   rect show it (a body that goes 2 px shows it along its whole edge, a tail tip in a few px)
+ */
+export function travelTracker(W, H, rects) {
+  const boxes = rects.map((r) => {
+    const x0 = Math.max(0, Math.floor(r[0])), y0 = Math.max(0, Math.floor(r[1])), x1 = Math.min(W, Math.ceil(r[0] + r[2])), y1 = Math.min(H, Math.ceil(r[1] + r[3]));
+    // kept: the rect and the px next to it (what an edge at its border came from), inside the frame
+    const m = MOTION.travel - 1, kx = Math.max(0, x0 - m), ky = Math.max(0, y0 - m), w = Math.max(0, Math.min(W, x1 + m) - kx), h = Math.max(0, Math.min(H, y1 + m) - ky);
+    const none = x1 <= x0 || y1 <= y0;
+    return { kx, ky, w: none ? 0 : w, h: none ? 0 : h, ix: x0 - kx, iy: y0 - ky, iw: Math.max(0, x1 - x0), ih: Math.max(0, y1 - y0),
+      /** @type {Int32Array[]} */ states: [], /** @type {Map<number, number[]>} */ byHash: new Map(), full: false, cur: new Int32Array(none ? 0 : w * h) };
+  });
+  const budget = Math.floor(TRAVEL.store / Math.max(1, boxes.length));
+  return {
+    add(img) {
+      if (img.width !== W || img.height !== H) throw new Error('travelTracker: frames differ in size');
+      const d = img.data;
+      for (const b of boxes) {
+        if (!b.w || !b.h || b.full) continue;
+        const c = b.cur, last = b.states.length ? b.states[b.states.length - 1] : null;
+        let hash = 0x811c9dc5, same = !!last;
+        for (let y = 0, k = 0; y < b.h; y++) for (let x = 0, p = ((b.ky + y) * W + b.kx) * 4; x < b.w; x++, p += 4, k++) {
+          const v = (d[p] << 16) | (d[p + 1] << 8) | d[p + 2];
+          c[k] = v; hash = Math.imul(hash ^ v, 0x01000193);
+          if (same && /** @type {Int32Array} */ (last)[k] !== v) same = false;
+        }
+        if (same) continue;
+        const seen = b.byHash.get(hash);
+        if (seen && seen.some((i) => { const s = b.states[i]; for (let k = 0; k < c.length; k++) if (s[k] !== c[k]) return false; return true; })) continue;
+        if ((b.states.length + 1) * c.length > budget) { b.full = true; continue; }
+        if (seen) seen.push(b.states.length); else b.byHash.set(hash, [b.states.length]);
+        b.states.push(c); b.cur = new Int32Array(c.length);
+      }
+    },
+    result() {
+      const T = MOTION.travel;
+      return boxes.map((b) => {
+        const S = b.states, n = S.length, w = b.w, h = b.h;
+        if (n < 2) return { travel: b.full ? null : 0, states: n };
+        // the px of the rect that ever change, and which of them lie in a block of changed px T across
+        const ch = new Uint8Array(w * h);
+        let any = false;
+        for (let y = b.iy; y < b.iy + b.ih; y++) for (let x = b.ix, k = y * w + x; x < b.ix + b.iw; x++, k++) { const v = S[0][k]; for (let s = 1; s < n; s++) if (S[s][k] !== v) { ch[k] = 1; any = true; break; } }
+        if (!any) return { travel: b.full ? null : 0, states: n };
+        /** @type {number[]} */ const block = [];
+        const inBlock = new Uint8Array(w * h);
+        let prev = new Uint16Array(w + 1), cur = new Uint16Array(w + 1);
+        for (let y = 0; y < h; y++) {
+          cur[0] = 0;
+          for (let x = 0; x < w; x++) {
+            const q = ch[y * w + x] ? 1 + Math.min(prev[x], prev[x + 1], cur[x]) : 0;
+            cur[x + 1] = q;
+            if (q >= T) for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const k = (y - j) * w + x - i; if (!inBlock[k]) { inBlock[k] = 1; block.push(k); } }
+          }
+          const t = prev; prev = cur; cur = t;
+        }
+        if (!block.length) return { travel: b.full ? null : T - 1, states: n };
+        // every two states, forward and back: a block px that differs must be the work of an edge that went less
+        const shows = new Uint8Array(w * h);
+        let work = 0, part = 0, at = null, all = !b.full;
+        pairs: for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+          if ((work += block.length) > TRAVEL.work) { all = false; break pairs; }
+          const A = S[i], B = S[j];
+          for (const k of block) {
+            if (A[k] === B[k] || shows[k]) continue;
+            const x = k % w, y = (k - x) / w;
+            if (edgeWent(A, B, k, x, y, w, h) && edgeWent(B, A, k, x, y, w, h)) continue;
+            shows[k] = 1; part++;
+            if (!at) at = [b.kx + x, b.ky + y];
+          }
+        }
+        return at ? { travel: T, states: n, at, part } : { travel: all ? T - 1 : null, states: n };
+      });
+    },
+  };
+}
+
+/**
+ * The named movers of a clip that move too little to read at 1x. An actor box that the page moves (its place or size
+ * changes by MOTION.travel px or more over the clip) travels; one that stays is read from the px that change inside
+ * it: none at all is a still thing (not judged); change that nowhere reaches MOTION.travel px across is FAINT, and so
+ * is change that is all the edges of a body going less than MOTION.travel px (the row's `travel`, from
+ * travelTracker: a 1 px breath of a shaded body changes two rows of px and travels 1). A `declared` row (a mover the
+ * plan lists, given by the box of its shape) is only called when NO px of its box change: a wide shape can hold thin
+ * or scattered movers (glints, grass tips) that this measure cannot tell from a faint one.
+ * @param {ArrayLike<number>} heat per-px change count of the clip @param {number} W @param {number} H
+ * @param {{ name: string, rect: number[], moved?: number, declared?: boolean, travel?: number | null }[]} rows rect: x, y,
+ *   w, h in the heat's px (an actor: the union of its box over the clip); moved: how far the box itself travels, px;
+ *   travel: how far its content goes (travelTracker), null or absent when not measured: then the px across decide
+ * @returns {{ rows: { name: string, px: number, across: number, moved: number, travel: number | null, verdict: 'travels' | 'faint' | 'still' | 'off' }[],
+ *   faint: number, judged: number, ok: boolean, measure: string }} measure: the FAINT MOVER phrase, else how many
+ *   movers move (and how many movers of the plan change: their travel is not measured)
+ */
+export function faintMovers(heat, W, H, rows) {
+  const T = MOTION.travel;
+  const out = rows.map((r) => {
+    const m = moverTravel(heat, W, H, r.rect), moved = r.moved ?? 0, travel = r.travel ?? null;
+    /** @type {'travels' | 'faint' | 'still' | 'off'} */
+    const verdict = !m.area ? 'off' : r.declared ? (m.px ? 'travels' : 'faint')
+      : moved >= T || (m.across >= T && (travel === null || travel >= T)) ? 'travels' : m.px ? 'faint' : 'still';
+    return { name: r.name, px: m.px, across: m.across, moved, travel, verdict };
+  });
+  // a mover of the plan passes on any change in its box: how far it goes is not measured, and the line says so
+  const boxN = out.filter((r, i) => r.verdict === 'travels' && !rows[i].declared).length, planN = out.filter((r, i) => r.verdict === 'travels' && rows[i].declared).length;
+  const faint = out.filter((r) => r.verdict === 'faint'), judged = out.filter((r) => r.verdict === 'faint' || r.verdict === 'travels').length;
+  const say = (/** @type {typeof out[number]} */ r) => (!r.px ? `${r.name} (no px of it change in the clip)`
+    : r.across >= T ? `${r.name} (${r.px} px of it ever change, all of it edges that go under ${T} px)`
+      : `${r.name} (${r.px} px of it ever change, none of the change ${T} px across)`);
+  return { rows: out, faint: faint.length, judged, ok: !faint.length,
+    measure: faint.length ? `FAINT MOVER ${faint.slice(0, 3).map(say).join(', ')}${faint.length > 3 ? ` and ${faint.length - 3} more` : ''}; a mover travels ${T} px or more`
+      : [boxN ? `${boxN} mover(s) move ${T} px or more` : '', planN ? `${planN} mover(s) of the plan change in the clip (how far is not measured)` : ''].filter(Boolean).join('; ') };
+}
+
+/**
+ * Follows the small one-colour marks of a character clip (a button, a buckle, a badge: a connected patch whose colour
+ * shows nowhere else in the frame) and tells whether each keeps ONE silhouette. Feed every frame of the clip in
+ * order with add(); result() reads the marks seen in MOTION.markSeen of the frames whose box keeps its size within
+ * 1 px. A rigid mark moved in whole px keeps its shape; one drawn at a new sub-px centre every frame shows several
+ * shapes while it stays in place.
+ * @param {number} W @param {number} H the clip's frame size
+ */
+export function markTracker(W, H) {
+  const N = W * H, maxArea = Math.max(MOTION.markMin, Math.round(N * MOTION.markShare));
+  const seen = new Uint32Array(N), stack = new Int32Array(N), cells = new Int32Array(maxArea);
+  /** @type {Map<number, { f: number, x: number, y: number, w: number, h: number, n: number, key: string }[]>} */ const marks = new Map();
+  let frames = 0, stamp = 0;
+  return {
+    /** @param {{ width: number, height: number, data: Uint8Array }} img */
+    add(img) {
+      if (img.width !== W || img.height !== H) throw new Error('markTracker: frames differ in size');
+      const d = img.data, f = frames++;
+      /** @type {Map<number, number>} */ const count = new Map();
+      for (let i = 0, p = 0; i < N; i++, p += 4) { const c = (d[p] << 16) | (d[p + 1] << 8) | d[p + 2]; count.set(c, (count.get(c) || 0) + 1); }
+      stamp++;
+      for (let i = 0; i < N; i++) {
+        if (seen[i] === stamp) continue;
+        const c = (d[i * 4] << 16) | (d[i * 4 + 1] << 8) | d[i * 4 + 2], total = count.get(c) || 0;
+        // only a colour that is small in the whole frame can be a lone mark: skip the fill of everything else
+        if (total < 2 || total > maxArea) continue;
+        let top = 0, n = 0, x0 = W, y0 = H, x1 = -1, y1 = -1, edge = false;
+        stack[top++] = i; seen[i] = stamp;
+        while (top) {
+          const k = stack[--top], x = k % W, y = (k - x) / W;
+          if (n < maxArea) cells[n] = k;
+          n++;
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          if (x === 0 || y === 0 || x === W - 1 || y === H - 1) edge = true;
+          for (let q = 0; q < 4; q++) {
+            const nx = x + (q === 0 ? 1 : q === 1 ? -1 : 0), ny = y + (q === 2 ? 1 : q === 3 ? -1 : 0);
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+            const m = ny * W + nx;
+            if (seen[m] === stamp) continue;
+            if (((d[m * 4] << 16) | (d[m * 4 + 1] << 8) | d[m * 4 + 2]) !== c) continue;
+            seen[m] = stamp; stack[top++] = m;
+          }
+        }
+        const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+        if (n !== total || edge || Math.max(bw, bh) > MOTION.markAspect * Math.min(bw, bh)) continue;   // the colour shows elsewhere too, is cut by the frame, or is a line
+        const bits = new Uint8Array(bw * bh);
+        for (let k = 0; k < n; k++) bits[(Math.floor(cells[k] / W) - y0) * bw + (cells[k] % W) - x0] = 1;
+        let list = marks.get(c);
+        if (!list) marks.set(c, list = []);
+        list.push({ f, x: x0, y: y0, w: bw, h: bh, n, key: `${bw}x${bh}:${bits.join('')}` });
+      }
+    },
+    /**
+     * @returns {{ frames: number, marks: { color: number, px: number, x: number, y: number, shapes: number, changes: number, inPlace: number, moved: number, rigid: boolean }[],
+     *   loose: number, ok: boolean, measure: string }} marks: worst first; shapes: distinct silhouettes; changes: frame
+     *   steps on which the silhouette changed; inPlace: those on which its box moved 1 px at most; moved: how far the
+     *   box travels over the clip; loose: marks that do not keep one silhouette
+     */
+    result() {
+      const out = [];
+      for (const [color, list] of marks) {
+        if (frames < 2 || list.length < MOTION.markSeen * frames) continue;
+        let w0 = Infinity, w1 = 0, h0 = Infinity, h1 = 0, xa = Infinity, xb = -Infinity, ya = Infinity, yb = -Infinity, changes = 0, inPlace = 0;
+        for (const m of list) { w0 = Math.min(w0, m.w); w1 = Math.max(w1, m.w); h0 = Math.min(h0, m.h); h1 = Math.max(h1, m.h); xa = Math.min(xa, m.x); xb = Math.max(xb, m.x); ya = Math.min(ya, m.y); yb = Math.max(yb, m.y); }
+        if (w1 - w0 > 1 || h1 - h0 > 1) continue;                    // it grows, turns or is covered: not a rigid mark
+        for (let j = 1; j < list.length; j++) {
+          const a = list[j - 1], b = list[j];
+          if (b.f !== a.f + 1 || a.key === b.key) continue;
+          changes++;
+          if (Math.abs(b.x - a.x) <= 1 && Math.abs(b.y - a.y) <= 1) inPlace++;
+        }
+        const shapes = new Set(list.map((m) => m.key)).size, mid = list[list.length >> 1];
+        out.push({ color, px: mid.n, x: mid.x, y: mid.y, shapes, changes, inPlace, moved: Math.max(xb - xa, yb - ya),
+          rigid: !(shapes >= MOTION.markShapes && inPlace >= MOTION.markChange * (frames - 1)) });
+      }
+      out.sort((a, b) => Number(a.rigid) - Number(b.rigid) || b.inPlace - a.inPlace);
+      const loose = out.filter((m) => !m.rigid), w = loose[0];
+      const hex = (/** @type {number} */ c) => `#${c.toString(16).padStart(6, '0')}`;
+      return { frames, marks: out, loose: loose.length, ok: !loose.length,
+        measure: w ? `the ${w.px} px mark of colour ${hex(w.color)} at ${w.x},${w.y} shows ${w.shapes} silhouettes and changes in place on ${w.inPlace} of ${frames - 1} frame steps${loose.length > 1 ? ` (${loose.length - 1} more mark(s) do the same)` : ''}`
+          : `${out.length} small mark(s) keep their silhouette over ${frames} frames` };
+    },
+  };
+}

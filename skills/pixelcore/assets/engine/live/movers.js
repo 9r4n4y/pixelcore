@@ -2,7 +2,7 @@
 // live/movers — the large, slow movers of a scene (LiveKits, see live/core.js): what turns, what travels, what rides
 // at a mooring, and the clouds. They are what keeps the part of a frame above and behind the play band alive.
 //
-//   createRotor(o)        blades round a hub: windmill sails, a propeller, a wheel; speed fixed, or led by the wind
+//   createRotor(o)        blades round a hub: cloth sails on spars, a propeller, a wheel; speed fixed, or led by the wind
 //   createDrifter(o)      a body that travels a path (wrap or back and forth) with a slow bob, carrying kits and lights
 //   createBobber(o)       a body at a mooring: it bobs, leans with the wind, dips under a load; its lines sag and,
 //                         when they run out of slack, go taut and pull it back
@@ -10,7 +10,7 @@
 //
 // Shared options: `seed`, `z`, `front` (>= 0.5 = pass 1), `colors` (a ramp of 0xRRGGBB, dark to light; neutral greys
 // by default), `preset`, `plane` (live/core.js: the kit lives in a background or fore plane's own layer px; createLife
-// draws it there at that plane's depth, so far windmills, far vessels and cloud streaks scroll with their layer to
+// draws it there at that plane's depth, so far rotors, far vessels and cloud streaks scroll with their layer to
 // the pixel and scripts/rigid.mjs passes with them on screen). Give a kit on a plane the tones of that plane.
 //
 // Rules these kits keep: a mover's place is a function of scene time (a drifter and a cloud band are closed-form,
@@ -81,7 +81,7 @@ const ROTORS = {
 
 /**
  * Blades round the hub (x, y), `r` px long. `preset` (also the look): 'sail' = a spar with a cloth panel on its
- * trailing side (a windmill), 'prop' = tapered blades (a propeller), 'wheel' = spokes inside a rim, with paddles
+ * trailing side (a wind-driven rotor), 'prop' = tapered blades (a propeller), 'wheel' = spokes inside a rim, with paddles
  * when `width` > 0 (a water wheel, a cart wheel, a gear). `speed` is the turning rate in rad/s; `windGain` adds the
  * scene's wind to it (rad/s at wind.at = 1; the rotor follows over `inertia` s, and a gust turns it faster).
  * `squash` < 1 turns the disc away from the viewer (0.2 = a propeller seen almost from the side); `steps` > 0 holds
@@ -544,12 +544,16 @@ export function createBobber(o = {}) {
 
 // ---- clouds -----------------------------------------------------------------------------------------------------
 
-const CROWS = 4, CF = 5;   // rows per cloud; fields per row: dx, dy, w, h, colour
+const CROWS = 8, CF = 5;   // rows per cloud (a puff uses 4, a wisp 3 … 8); fields per row: dx, dy, w, h, colour
 
 /**
- * Clouds drifting through the band x .. x + w, y .. y + h: `kind` 'wisp' (streaks 1..3 px thick), 'puff'
- * (stepped lobes on a flat base, light on top) or 'mix'. Each keeps its row, its size (`size`: [min, max] width px;
- * default wisp 44..120, puff 26..64: what reads at 640x360 — a 20 px wisp of 1 px rows does not) and its own speed
+ * Clouds drifting through the band x .. x + w, y .. y + h: `kind` 'wisp' (a streak with a cloud's silhouette: 3 … 8
+ * rows stacked into a lens, one row in the middle its whole length, every other row shorter and set off sideways, so
+ * both ends taper to a tail one row thick in steps and no edge is ruled; light rows on top, shade rows under), 'puff'
+ * (stepped lobes on a flat base, light on top) or 'mix'. Wisps are for OPEN sky, in tones a step or two from the sky
+ * behind them; over a painted cloud bank use 'puff', or move the painted rows themselves (createRowDrift).
+ * Each keeps its row, its size (`size`: [min, max] width px;
+ * default wisp 44..120, puff 26..64 at 640x360, scaled with the frame) and its own speed
  * (`speed` px/s, - = toward -x, +- `speedVar`). `shear` (0.5) spreads the speed over the band's height, top rows
  * slower and bottom rows faster by that share (- = the other way), so the rows of the field slide past each other
  * and a wide mass of cloud is never dead: at speed 3 the top row does 2.25 px/s and the bottom 3.75. For rows of
@@ -586,10 +590,21 @@ export function createCloudDrift(o = {}) {
       row(2, cw * a, -t * 2, cw * 0.34, t, cL); row(3, cw * (0.5 + 0.15 * hash2(i, 7, seed)), -t * 2 + (t > 2 ? 1 : 0), cw * 0.26, t, cL);
       maxH = Math.max(maxH, t * 3);
     } else {
-      const a = hash2(i, 6, seed), b = hash2(i, 7, seed), t = Math.max(1, Math.min(3, Math.round(cw / 48))), tl = Math.max(1, t - 1);
-      row(0, 0, 0, cw, t, cB); row(1, cw * (0.15 + 0.3 * a), -tl, cw * (0.4 + 0.25 * b), tl, cL);
-      row(2, cw * (0.05 + 0.2 * b), t, cw * (0.3 + 0.3 * a), 1, cS); row(3, cw * (0.55 + 0.2 * a), t + 1, cw * 0.18, a < 0.5 ? 1 : 0, cS);
-      maxH = Math.max(maxH, t + tl + 2);
+      // a wisp: R rows stacked into a lens. ONE row, the spine, spans the wisp; the others follow a half sine (the
+      // top and bottom rows a third to two thirds of it), end at least `tail` px short of each end of the spine and
+      // are set off from one another: a lean one way (the wind's shear) plus each row's own jitter, never by more
+      // than the rows overlap. So both ends step down to a tail one row thick, and neither the top nor the bottom
+      // edge is one ruled line
+      const RH = Math.max(1, Math.round(UK)), R = Math.max(3, Math.min(CROWS, Math.round(cw / (14 * UK)))), spine = R >> 1, tail = Math.max(1, Math.round(cw * 0.05));
+      const lean = (hash2(i, 6, seed) < 0.5 ? -1 : 1) * (0.2 + 0.15 * hash2(i, 7, seed)), nl = Math.ceil(R / 3), nsh = R >= 4 ? Math.max(1, Math.floor(R / 4)) : 1;
+      for (let r = 0; r < R; r++) {
+        const v = (r + 0.5) / R, share = 0.3 + 0.7 * Math.pow(Math.sin(Math.PI * v), 0.9);
+        const rw = r === spine ? cw : Math.max(2, Math.min(cw - 2 * tail, Math.round(cw * share)));
+        const mid = cw * (0.5 + lean * (v - 0.5) + 0.07 * (hash2(i, 8 + r, seed) * 2 - 1));
+        const dx = r === spine ? 0 : Math.max(tail, Math.min(cw - rw - tail, Math.round(mid - rw / 2)));
+        row(r, dx, (r - spine) * RH, rw, RH, r < nl ? cL : r >= R - nsh ? cS : cB);
+      }
+      maxH = Math.max(maxH, R * RH);
     }
   }
   const bounds = new Float32Array([x - hi, y - maxH, w + hi * 2, h + maxH + 4]);

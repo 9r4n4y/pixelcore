@@ -36,6 +36,9 @@ export const FALLBACK_LAYERS = [
   { name: 'bg3', z: 0.92, parallax: 0.25 }, { name: 'sky', z: 1.0, parallax: 0.25 },
 ];
 
+/** px of a background layer that must show, in both frames of a comparison, for the layer to be measured */
+export const MIN_LAYER_PX = 200;
+
 /** an air mark is "small" when it is at most this many px across in one direction (a streak, a dash, a mote) */
 export const MARK_MAX = 4;
 /**
@@ -113,7 +116,10 @@ layer px ('off layer', --max-off: a kit on a plane drawn without the camera, lif
 bloom halos sliding over a dark background ('bloom', in --max-total).
 Depth view contract: grey = 1 - z (byte), empty / sky = magenta-ish (r > 90, g < 10) or black.
 Background = layers with parallax < 1. Shift searched at floor(cam*p) difference +/- 2 px per moved axis.
-Exit codes: 0 PASS · 1 FAIL (or the camera could not be moved / no background px) · 2 bad arguments · 3 page errors.
+NO BACKGROUND: when no plane behind the play plane shows (the layer table lists none with a parallax under 1, or
+none holds ${MIN_LAYER_PX} px of the view), there is no background to check. The verdict line then reads
+"rigid: NO BACKGROUND - …": not a PASS and not a FAIL of the rule (JSON: pass null, background false, noBackground: the reason).
+Exit codes: 0 PASS, or NO BACKGROUND (nothing to check) · 1 FAIL (or the camera could not be moved) · 2 bad arguments · 3 page errors.
 `;
 
 /**
@@ -361,7 +367,20 @@ async function framesAt(page, hook, cam, bloomCheck, airCheck = false) {
 }
 
 /**
- * Measure one page. Returns the result object (no printing).
+ * What a run says when no plane behind the play plane shows: there is nothing the rule could hold or break.
+ * @param {string} layerSrc where the layer table came from @param {{ layer: string, px: number }[]} seen px of the
+ *   base frame on each background layer (none: the table lists no background layer)
+ */
+export function noBackgroundText(layerSrc, seen) {
+  const what = seen.length ? `no plane behind the play plane shows in this view (px on each background layer of ${layerSrc}: ${seen.map((b) => `${b.layer} ${b.px}`).join(', ')}; ${MIN_LAYER_PX} are needed to measure one)`
+    : `the layer table (${layerSrc}) lists no plane behind the play plane (none with a parallax under 1)`;
+  return `${what}: there is no background to check. This is not a PASS and not a FAIL of the rule. If the scene has a background elsewhere, run this at a camera that shows it (--cam x,y)`;
+}
+
+/**
+ * Measure one page. Returns the result object (no printing). `pass` is true or false when a background layer was
+ * measured, and null when no plane behind the play plane shows (`background` false, `noBackground` the reason):
+ * the rule then has nothing to hold or break.
  * @param {import('./harness.mjs').Page} page
  * @param {{ hook: string, cam: {x:number,y:number}, moves?: {x:number,y:number}[] | null, axis?: string, maxLight: number, maxTotal: number,
  *           eps: number, tol: number, layers?: {name:string,z:number,parallax:number}[] | null, still?: boolean, maxStill: number,
@@ -385,7 +404,7 @@ export async function measureRigid(page, o) {
   // the fx air: shot with and without it unless --air (strict, no attribution), ?noair / ?nofx (nothing to tell apart) or a page without r.fx
   const fxAir = o.air ? null : await page.eval(`(() => { const h = ${H(hook)}, r = h && h.renderer; return r && r.fx && typeof r.fx.skipAir === 'boolean' && !r.fx.skipAir && typeof h.set === 'function' && !/[?&]nofx=1/.test(location.search) })()`).catch(() => false);
   const airCheck = !!fxAir;
-  const res = { layers, layerSrc, attribution: { albedo: true, bloom: bloomCheck, air: airCheck }, moves: /** @type {any[]} */ ([]), still: /** @type {any} */ (null), pass: true, worst: /** @type {any} */ (null),
+  const res = { layers, layerSrc, attribution: { albedo: true, bloom: bloomCheck, air: airCheck }, moves: /** @type {any[]} */ ([]), still: /** @type {any} */ (null), pass: /** @type {boolean | null} */ (true), background: true, noBackground: '', worst: /** @type {any} */ (null),
     worstChanged: /** @type {any} */ (null), worstOff: /** @type {any} */ (null), air: /** @type {Record<string, any>} */ ({}), airPlanes: !!o.airPlanes, notes: /** @type {string[]} */ ([]) };
   const fA = await framesAt(page, hook, o.cam, bloomCheck, airCheck);
   if (!fA.albedo) { res.attribution.albedo = false; res.notes.push('no albedo view: changed px cannot be split into scene vs light (all count as light)'); }
@@ -414,7 +433,7 @@ export async function measureRigid(page, o) {
       // register on the albedo view when there is one (lighting cannot pull the shift), else on the final frame
       const regA = fA.albedo && fB.albedo ? fA.albedo : fA.final, regB = fA.albedo && fB.albedo ? fB.albedo : fB.final;
       const reg = registerLayer({ A: regA, B: regB, cA, cB, layer: L.i, ex, ey, mx: moved && dcx !== 0, my: moved && dcy !== 0, eps: o.eps });
-      if (!reg || reg.n < 200) { rows.push({ layer: L.name, n: reg ? reg.n : 0, skipped: true }); continue; }
+      if (!reg || reg.n < MIN_LAYER_PX) { rows.push({ layer: L.name, n: reg ? reg.n : 0, skipped: true }); continue; }
       const best = { sx: reg.sx, sy: reg.sy, n: 0, ch: 0 };
       let light = 0, bloom = 0, scene = 0, air = 0;
       const sceneMask = moved && fA.albedo && fB.albedo ? new Uint8Array(W * Hh) : null;
@@ -519,7 +538,19 @@ export async function measureRigid(page, o) {
     else if (f.cls === 'screen') { said.add(`${r.layer}:screen`); res.notes.push(`OFF ITS LAYER on ${r.layer}: ${how} and ${Math.round(100 * f.explained)} % of them stay on the same screen px: content drawn in screen px behind the play plane. Place it in the layer's own px (layer x = screen x + floor(cam x parallax)).`); }
     else if (f.cls === 'rows') { said.add(`${r.layer}:rows`); res.notes.push(`marks on ${r.layer}: ${how}; small marks that shear line by line (${Math.round(100 * f.placed)} % found again at a shift of their own line): the rows of a perspective plane in rigid mode (pNear > pFar). Reported, not gated; they count in --max-total.`); }
   }
-  if (!measured) { res.pass = false; res.notes.push('nothing measured: no background px found, or the camera never moved'); }
+  if (!measured) {
+    // nothing behind the play plane to measure is not a failure of the rule: there is no background here. A
+    // background that shows while the camera never moved is a run that could not check it.
+    const seen = bg.map((L) => { let n = 0; for (let i = 0; i < cA.length; i++) if (cA[i] === L.i) n++; return { layer: L.name, px: n }; });
+    const rowsAll = all.flatMap((m) => m.rows);
+    if (!bg.length || (rowsAll.length ? rowsAll.every((/** @type {any} */ r) => r.skipped) : seen.every((b) => b.px < MIN_LAYER_PX))) {
+      res.pass = null; res.background = false; res.noBackground = noBackgroundText(layerSrc, seen);
+    } else {
+      res.pass = false;
+      res.notes.push(o.moves.length ? 'nothing measured: the camera never moved (clamped at a scene edge? pick another --cam; --fixed for a camera that never moves)'
+        : 'nothing measured: no camera move was asked for and the still-camera check did not run');
+    }
+  }
   if (o.out) {
     const { dir, prefix } = outPlace(o.out);
     fs.mkdirSync(dir, { recursive: true });
@@ -556,19 +587,28 @@ function printResult(res, name) {
 /**
  * The one-line verdict: the worst LIGHT row and the worst CHANGED row (often another layer or move: a bloom halo
  * sliding over a far plane), each with its limit, and the air placed at a parallax with its share of the layer,
- * exempt (--air-planes) or counted as light (the default): the exempt % is printed either way.
+ * exempt (--air-planes) or counted as light (the default): the exempt % is printed either way. A run that found no
+ * plane behind the play plane (res.pass null) says NO BACKGROUND and why: neither verdict applies.
  * @param {any} res @param {{ maxLight: number, maxTotal: number, maxOff?: number }} o
  */
 export function summaryLine(res, o) {
   const w = res.worst, c = res.worstChanged;
   const ex = Object.entries(res.air || {}).filter(([, a]) => /** @type {any} */ (a).cls === 'plane').map(([n, a]) => `${n} ${+(/** @type {any} */ (a).pct || 0).toFixed(2)}%`);
   const cv = c ? +(c.changedPct - (c.exemptPct || 0)).toFixed(3) : 0;
+  if (res.pass === null) return `rigid: NO BACKGROUND - ${res.noBackground}${res.pageErrors ? `  [${res.pageErrors} page error(s)]` : ''}`;
   return `rigid: ${res.pass ? 'PASS' : 'FAIL'}${w ? ` worst light ${w.lightPct}% on ${w.layer} (${w.move}), max ${o.maxLight}%` : ''}`
     + `${c ? `; worst changed ${cv}% on ${c.layer} (${c.move}), max ${o.maxTotal}%` : ''}`
     + `${res.worstOff ? `; content OFF ITS LAYER ${res.worstOff.offPct}% on ${res.worstOff.layer} (${res.worstOff.move}; it moves at parallax ${res.worstOff.off.parallax}, the layer at ${res.worstOff.parallax}), max ${o.maxOff ?? 0.1}%` : ''}`
     + `${ex.length ? `; air marks placed at a parallax: ${ex.join(', ')} ${res.airPlanes ? 'EXEMPT (--air-planes)' : 'counted as light (--air-planes exempts small marks on a plane)'}` : ''}`
     + `${res.pageErrors ? `  [${res.pageErrors} page error(s)]` : ''}`;
 }
+
+/**
+ * The exit code of a measured page: 3 with page errors, 1 when a background layer FAILS or a background that shows
+ * could not be measured, else 0 (PASS, and NO BACKGROUND: nothing to check is no failure).
+ * @param {{ pass: boolean | null, pageErrors?: number }} res
+ */
+export const exitCode = (res) => (res.pageErrors ? 3 : res.pass === false ? 1 : 0);
 
 /** @param {any} opt */
 function optionsFrom(opt) {
@@ -644,12 +684,11 @@ async function main() {
   if (opt.json) console.log(JSON.stringify(res, null, 2));
   if (opt.fixed) {
     const w = res.still?.rows?.filter((/** @type {any} */ r) => !r.skipped).sort((/** @type {any} */ a, /** @type {any} */ b) => b.lightPct - a.lightPct)[0];
-    console.log(`rigid: FIXED CAMERA - no camera moves (rigidity under camera motion does not apply)${w ? `; behind the play plane over 15 ticks: light changed ${w.lightPct}% on ${w.layer}, scene ${w.scenePct}%` : ''}${res.pageErrors ? `  [${res.pageErrors} page error(s)]` : ''}`);
+    console.log(`rigid: FIXED CAMERA - no camera moves (rigidity under camera motion does not apply)${w ? `; behind the play plane over 15 ticks: light changed ${w.lightPct}% on ${w.layer}, scene ${w.scenePct}%` : res.background === false ? '; no plane behind the play plane shows in this view: nothing to report on' : ''}${res.pageErrors ? `  [${res.pageErrors} page error(s)]` : ''}`);
     return res.pageErrors ? 3 : 0;
   }
   console.log(summaryLine(res, o));
-  if (res.pageErrors) return 3;
-  return res.pass ? 0 : 1;
+  return exitCode(res);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) runMain('rigid', main);

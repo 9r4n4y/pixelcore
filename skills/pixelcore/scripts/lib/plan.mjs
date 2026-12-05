@@ -14,7 +14,7 @@
 import { resizeBox, crop, createImage, fillRect, strokeRect, drawLabel, blit, resizeNearest, rgbToOklab, oklabToRgb } from './image.mjs';
 import { extractPalette, buildRamps } from './quant.mjs';
 import { labPlanes, readRect, REGION } from './region.mjs';
-import { blockoutScene, validatePlan, planShapeBox, planTone, PLAN_VERSION } from '../../assets/engine/world/blockout.js';
+import { blockoutScene, validatePlan, planShapeBox, planTone, planFirstView, PLAN_VERSION } from '../../assets/engine/world/blockout.js';
 import { patternMark } from '../../assets/engine/paint/form-material.js';
 
 /** Sizes of the read. side: the shorter side of the analysis picture · minShare: the smallest region kept (share of
@@ -532,7 +532,7 @@ export function planFromImage(img, o = {}) {
       // (the cell is the unit's SHORT side: what was measured is the mean of a mark's two sides)
       mat.pattern = { kind, cell: r3(Math.max(2, rd.markSize / patternMark(kind, 1)) / REGION.side) };
     }
-    if (g.role === 'light') mat.emis = 220;
+    if (g.role === 'light') mat.emis = LIGHT_EMIS;
     mat.cast = defaultCast(g.plane, g.role, form, mat);
     if (g.plane === 'fore') mat.light = { unlit: true };
     shapes.push({ id: g.id, plane: pn, role: g.role, tone: hexOf(g.L, g.a, g.b), shape, form, material: mat });
@@ -650,37 +650,59 @@ export function planFromImage(img, o = {}) {
 
 /** The questions a brief answers, in the order to answer them. A plan from a text brief is these answers. */
 export const PLAN_QUESTIONS = Object.freeze([
-  'size: the frame in px, and scene: how many frames wide and tall the scene is ("2.5 frames wide" is a scene size, not a format)',
+  'size: the frame in px, and scene: how many frames wide and tall the scene is ("2.5 frames wide" is a scene size, not a format); a scene larger than the frame: start, the point the first view is centred on (a game: where the hero stands), and which named subjects that view holds',
   'planes: how many layers of depth, nearest to farthest; which one holds what the eye (or the actor) is on; is there an open backdrop behind them all',
   'value: for each plane, how dark its darks and how light its lights are (0–100); where the lightest and the darkest thing in the frame sit',
-  'shapes: the 6 to 20 largest masses, each as a box or an outline in fractions of the scene, on which plane, in what tone',
+  'shapes: the 6 to 20 largest masses, each as a box or an outline in fractions of the scene, on which plane, in what tone; each person or animal as a box of its own height (figure: true)',
   'form: which way each mass faces — face-on (flat), a turned or receding surface (plane: pitch, yaw, horizon), a round body (round), an irregular mass (relief)',
   'material: what covers each mass — the size of its marks against the frame, and whether they run in rows, in boards, in clumps or not at all',
-  'light: where the key comes from (azimuth, elevation, in front of or behind the scene), its colour; how dark the shade is near and far; the haze colour and how much of it the farthest plane takes',
+  'light: where the key comes from (azimuth, elevation, in front of or behind the scene), its colour; how light the shade looks near and far (fill: a tone 0..1, not an ambient level); the haze colour and how much of it the farthest plane takes',
   'sources: every local light — where, what colour, how far it reaches; which shapes glow',
   'mirrors: which surfaces reflect, about which line',
   'motion: what moves, and how — carried by wind, flowing, turning, cycling, flickering — and how far',
   'regions: the 3 to 8 masses that must read right; they are compared one by one with the reference or with the plan',
 ]);
 
-/** An empty brief to fill in (JSON). @param {[number, number]} [size] */
-export function planTemplate(size = [640, 360]) {
+/** The emissive byte a brief's `role: "light"` shape gets when it names none (a lamp's body: 90–130). */
+export const LIGHT_EMIS = 110;
+/** the emissive bytes a lamp's body stays a lamp at (over it a small body blooms into a disc) */
+const LIGHT_RANGE = [90, 130];
+
+/** The fill a brief gets when it names none: tones whose ambient (linear, see the template's `fill` entry) starts inside
+ *  the range a scene is lit from (near about .13, far about .21). */
+export const FILL = Object.freeze({ near: 0.4, far: 0.5 });
+
+/**
+ * An empty brief to fill in (JSON). @param {[number, number]} [size]
+ * @param {string} [kind] 'game': the same brief shaped as a level (a scene two frames wide, a start, the ground as a
+ *   slab the collision grid is made from); anything else: one frame, one mass
+ */
+export function planTemplate(size = [640, 360], kind = '') {
+  const game = kind === 'game';
   return { _questions: PLAN_QUESTIONS,
     _fields: {
       colours: 'a number or "#rrggbb" text, anywhere a colour is asked for',
       planes: 'a count, or names nearest to farthest (the play plane and the sky are added): ["mid", "far"]; a shape may also sit on "fore" (in front) or "sky"',
-      shape: '{ id, plane, box: [x, y, w, h] (kind: "ellipse" for a round one) or outline: [[x, y], …], tone, form, pattern, role, edge, emis, reflect, gloss, transl, unlit, cast, group, moves }',
+      scene: '[frames wide, frames tall] · start: [x, y], the point the first view is centred on, as shares of the scene (only when the scene is larger than the frame; default: the left end, at the foot)',
+      shape: '{ id, plane, box: [x, y, w, h] (kind: "ellipse" for a round one) or outline: [[x, y], …], tone, form, pattern, role, edge, emis, reflect, gloss, transl, unlit, cast, group, moves, figure }',
+      figure: 'true on the box of a person or an animal: its height is the figure\'s height; it is a stand-in for a figure from the figure kit and casts nothing',
       form: '"flat" | "relief" | { kind: "plane", pitch, yaw, horizon } | { kind: "round", of: "sphere" | "dome" | "cylinder" | "cylinderX" | "cone" }, + ridged: { along: "u" | "v", period, profile }',
       pattern: '"courses" | "boards" | "panels" | "tiles" | "scales" | "weave" | "clumps" | "streaks" | "cells" | "grain" | "marks" | "none", or { kind, cell } (cell: a share of the shorter side)',
-      role: '"mass" | "opening" | "accent" | "light" · edge: { kind: "wobble" | "chip" | "scallop" | "step", amp, cell } (shares of the shorter side) · moves: "move" | "turn" | "warp" | "flow" | "cycle" | "flicker"',
+      role: '"mass" | "opening" | "accent" | "light" (a light glows at emis 110 unless it says: 90 to 130 keeps a small lamp a lamp, more blooms it into a disc) · edge: { kind: "wobble" | "chip" | "scallop" | "step", amp, cell } (shares of the shorter side) · moves: "move" | "turn" | "warp" | "flow" | "cycle" | "flicker" (see moves)',
+      moves: 'an op name, or { op, field, amp, period }: shorthand for ONE motion row of this shape. For an amp or a period write them here or in a motion row for the shape (the row then wins and moves fills what it leaves out); never the same motion twice',
+      cast: '"none" | "form" | "slab" (slab: ground or a ledge seen in section; in a game the slabs of the play plane are the collision grid). Left out: a mass on the play plane is "form", and "none" when a lamp stands on it (a caster shuts in a lamp that stands on it)',
+      emis: 'a byte, 0 to 255 (not a share): how much the shape glows. A light\'s body is 90 to 130',
+      fill: '{ near, far }: TONES 0..1, how light the shade looks near and far, not env.ambient. ambient = linear(fill) tinted toward the haze colour: 0.2 gives 0.03 (near black), 0.4 gives 0.13, 0.5 gives 0.21; an ambient.near of .10 to .20 is a fill.near of 0.35 to 0.48',
       lamp: '{ x, y, radius, color, plane } (x, y: shares of the scene; radius: a share of the shorter side)',
       mirror: '{ axis: "y" (a level line) | "x" (an upright line), line, plane } (a shape with reflect and no mirror gets its own top edge)',
       motion: '{ shape: id, op, field: "wind" | "wave" | "ripple" | "noise" | "pulse" | "disturb", amp, period } (amp: a share of the shorter side; period: seconds)',
       region: '{ name, box: [x, y, w, h], shape: id }',
     },
-    size, scene: [1, 1], planes: 3, backdrop: true,
-    shapes: [{ id: 'a', plane: 'play', box: [0, 0.7, 1, 0.3], tone: 0x808080, form: 'flat', pattern: 'none', role: 'mass' }],
-    light: { key: { azimuth: 120, elevation: 45, behind: false, color: 0xffffff, intensity: 1 }, fill: { near: 0.2, far: 0.3 }, haze: { color: 0x808890, from: 0.2, to: 0.6 }, lamps: [], mirrors: [] },
+    size, scene: game ? [2, 1] : [1, 1], ...(game ? { start: [0.12, 1] } : {}), planes: 3, backdrop: true,
+    shapes: game ? [{ id: 'ground', plane: 'play', box: [0, 0.89, 1, 0.11], tone: 0x808080, form: 'flat', pattern: 'none', role: 'mass', cast: 'slab' },
+      { id: 'a', plane: 'play', box: [0.3, 0.55, 0.1, 0.34], tone: 0x9a9a9a, form: 'flat', pattern: 'none', role: 'mass' }]
+      : [{ id: 'a', plane: 'play', box: [0, 0.7, 1, 0.3], tone: 0x808080, form: 'flat', pattern: 'none', role: 'mass' }],
+    light: { key: { azimuth: 120, elevation: 45, behind: false, color: 0xffffff, intensity: 1 }, fill: { near: FILL.near, far: FILL.far }, haze: { color: 0x808890, from: 0.2, to: 0.6 }, lamps: [], mirrors: [] },
     motion: [], regions: [] };
 }
 
@@ -689,6 +711,29 @@ export function rampAround(hex, steps = 5) {
   const [L, a, b] = labOf(hex), out = [];
   for (let i = 0; i < steps; i++) { const t = (i - (steps >> 1)) / steps, l = clamp(L * (1 + t * 1.1), 0.03, 0.98), c = 1 - Math.abs(t) * 0.35; out.push(hexOf(l, a * c, b * c)); }
   return [...new Set(out)];
+}
+
+/**
+ * The shape a lamp of the plan stands on: on the lamp's plane, the smallest shape that holds the lamp's place (the
+ * blockout paints large shapes first, so that is the one whose px the lamp is over), or null in the open.
+ * @param {any} plan shapes with `shape` descriptions @param {{ x: number, y: number, plane?: string }} lamp @returns {any | null}
+ */
+export function lampStandsOn(plan, lamp) {
+  let best = null, area = Infinity;
+  for (const s of (plan && plan.shapes) || []) {
+    const d = s && s.shape, b = s && s.plane === (lamp.plane ?? 'play') && s.figure !== true ? planShapeBox(d) : null;
+    if (!b || !(lamp.x >= b[0] && lamp.x <= b[0] + b[2] && lamp.y >= b[1] && lamp.y <= b[1] + b[3])) continue;
+    if (Array.isArray(d.outline)) {
+      let inside = false;
+      for (let i = 0, j = d.outline.length - 1; i < d.outline.length; j = i++) {
+        const [xi, yi] = d.outline[i], [xj, yj] = d.outline[j];
+        if ((yi > lamp.y) !== (yj > lamp.y) && lamp.x < ((xj - xi) * (lamp.y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      if (!inside) continue;
+    } else if (d.kind === 'ellipse' && ((lamp.x - b[0] - b[2] / 2) / (b[2] / 2 || 1)) ** 2 + ((lamp.y - b[1] - b[3] / 2) / (b[3] / 2 || 1)) ** 2 > 1) continue;
+    if (b[2] * b[3] < area) { area = b[2] * b[3]; best = s; }
+  }
+  return best;
 }
 
 /**
@@ -749,8 +794,10 @@ function briefColours(b) {
 /**
  * A plan from a loosely filled brief: every default made explicit, so the validator and the builder see the same
  * thing. Lengths in the brief are fractions like in a plan; `scene` may be given in frames ([2.5, 1]).
- * @param {any} brief { size?, scene?, planes?: number | (string | object)[], backdrop?, shapes: [{ id?, plane?, box | outline, kind?, tone? | ramp?, body?,
- *   form?: string | object, pattern?: string | object, role?, emis?, reflect?, unlit?, group?, moves?: string | object }], palette?: { ramps }, light?, motion?, regions? }
+ * @param {any} brief { size?, scene?, start?, planes?: number | (string | object)[], backdrop?, shapes: [{ id?, plane?, box | outline, kind?, tone? | ramp?, body?,
+ *   form?: string | object, pattern?: string | object, role?, emis?, reflect?, unlit?, group?, figure?, moves?: string | object }], palette?: { ramps }, light?, motion?, regions? }
+ *   `moves` is shorthand for one motion row: with a motion row for the same shape and op (or one that names no op) the
+ *   two are ONE row, the motion row's own fields winning
  * @param {{ size?: [number, number], seed?: number }} [o] @returns {any} a Plan
  */
 export function planFromBrief(brief, o = {}) {
@@ -769,6 +816,7 @@ export function planFromBrief(brief, o = {}) {
   const shapesIn = Array.isArray(b.shapes) ? b.shapes : [], names = new Set(planes.map((p) => p.name));
   for (const s of shapesIn) if (s && s.plane === 'fore' && !names.has('fore')) { planes.unshift({ name: 'fore', depth: -1 }); names.add('fore'); }
   let auto = 0;
+  /** @type {Set<string>} ids of the shapes whose cast is the default */ const castByDefault = new Set();
   /** @type {any[]} */ const shapes = [], motion = Array.isArray(b.motion) ? b.motion.map((/** @type {any} */ m) => ({ ...m })) : [];
   for (const s of shapesIn) {
     if (!s) continue;
@@ -782,21 +830,32 @@ export function planFromBrief(brief, o = {}) {
       if (s.ramp != null) { material.ramp = s.ramp; if (s.body != null) material.body = s.body; }
       else if (Number.isInteger(s.tone)) { const name = `r${Object.keys(ramps).length + 1}`, same = Object.keys(ramps).find((k) => ramps[k].includes(s.tone)); if (same) { material.ramp = same; material.body = ramps[same].indexOf(s.tone); } else { ramps[name] = rampAround(s.tone); material.ramp = name; material.body = ramps[name].indexOf(s.tone) >= 0 ? ramps[name].indexOf(s.tone) : ramps[name].length >> 1; } }
       if (s.pattern != null && s.pattern !== 'none') material.pattern = typeof s.pattern === 'string' ? { kind: s.pattern, cell: 0.03 } : { cell: 0.03, ...s.pattern };
-      if (s.emis != null) material.emis = s.emis; else if (s.role === 'light') material.emis = 220;
+      // a light's body glows at 90–130: higher blooms a small one into a pale disc with a ring round it
+      if (s.emis != null) material.emis = s.emis; else if (s.role === 'light') material.emis = LIGHT_EMIS;
       const lp = /** @type {any} */ ({});
       if (s.reflect != null) { lp.reflect = s.reflect; lp.gloss = s.gloss ?? 0.4; }
       if (s.unlit) lp.unlit = true;
       if (s.transl != null) lp.transl = s.transl;
       if (Object.keys(lp).length) material.light = lp;
       // a light source and an opening never block light
-      material.cast = s.cast ?? defaultCast(plane, s.role, form, material);
+      material.cast = s.cast ?? (s.figure === true ? 'none' : defaultCast(plane, s.role, form, material));
+      if (s.cast == null) castByDefault.add(id);
     }
     /** @type {any} */ const out = { id, plane, role: s.role ?? 'mass', shape, form, material };
     if (Number.isInteger(s.tone)) out.tone = s.tone;
     if (s.group) out.group = s.group;
+    if (s.figure === true) out.figure = true;
     shapes.push(out);
-    if (s.moves) motion.push(typeof s.moves === 'string' ? { shape: id, op: s.moves, ...(s.moves === 'warp' ? { field: 'wind' } : s.moves === 'flow' ? { field: 'ripple' } : {}) } : { shape: id, ...s.moves });
+    if (s.moves) {
+      const mv = typeof s.moves === 'string' ? { op: s.moves } : { ...s.moves }, field = mv.field ?? (mv.op === 'warp' ? 'wind' : mv.op === 'flow' ? 'ripple' : undefined);
+      // `moves` and a motion row for the same shape are one statement made twice: one row, the motion row's fields winning
+      const have = motion.find((/** @type {any} */ m) => m.shape === id && (m.op == null || mv.op == null || m.op === mv.op));
+      if (have) { for (const k of Object.keys(mv)) if (have[k] == null) have[k] = mv[k]; if (have.field == null && field && (have.op === 'warp' || have.op === 'flow')) have.field = field; }
+      else motion.push({ shape: id, ...mv, ...(field ? { field } : {}) });
+    }
   }
+  // a row that moves a shape by a field and names none follows the op's own field
+  for (const m of motion) if (m.field == null && (m.op === 'warp' || m.op === 'flow')) m.field = m.op === 'warp' ? 'wind' : 'ripple';
   // plane values from the tones on each plane
   for (const p of planes) if (!Array.isArray(p.value)) {
     const ls = shapes.filter((s) => s.plane === p.name).map((s) => labOf(planTone(s, ramps))[0] * 100);
@@ -806,16 +865,21 @@ export function planFromBrief(brief, o = {}) {
   const hazeCol = far.length ? planTone(far[far.length - 1], ramps) : 0x808890;
   const light = {
     key: { azimuth: 120, elevation: 45, behind: false, color: 0xffffff, intensity: 1, ...(L.key || {}) },
-    fill: { near: 0.2, far: 0.3, ...(L.fill || {}) },
+    fill: { near: FILL.near, far: FILL.far, ...(L.fill || {}) },
     haze: { color: hazeCol, from: 0.2, to: 0.6, ...(L.haze || {}) },
     lamps: (L.lamps || []).map((/** @type {any} */ l) => ({ plane: 'play', color: 0xffd9a0, radius: 0.15, ...l })),
     mirrors: (L.mirrors || []).map((/** @type {any} */ m) => ({ axis: 'y', ...m })),
   };
+  // a mass a lamp stands on takes that lamp's light: as a caster it would shut the lamp in (a small hard pool, the
+  // face round it dark). Said in the brief (cast), a shape keeps what it says, and planNotes names it
+  for (const l of light.lamps) { const on = lampStandsOn({ shapes }, l); if (on && on.material.cast === 'form' && castByDefault.has(on.id)) on.material.cast = 'none'; }
   // a reflecting shape with no mirror line: its own upper edge, on its plane
   for (const s of shapes) if (s.material.light && s.material.light.reflect > 0 && !light.mirrors.some((/** @type {any} */ m) => m.plane === s.plane)) { const bx = planShapeBox(s.shape); if (bx) light.mirrors.push({ axis: 'y', line: r3(bx[1]), plane: s.plane }); }
   const regions = Array.isArray(b.regions) && b.regions.length ? b.regions : shapes.filter((s) => s.role !== 'light' && planShapeBox(s.shape)).map((s) => ({ name: s.id, box: /** @type {number[]} */ (planShapeBox(s.shape)).map((v, i) => r3(i < 2 ? clamp(v, 0, 1) : v)), shape: s.id }))
     .sort((p, q) => q.box[2] * q.box[3] - p.box[2] * p.box[3]).slice(0, 8);
-  return { version: PLAN_VERSION, size: [size[0], size[1]], scene, seed: o.seed ?? b.seed ?? 1, tones: b.tones === 'seen' ? 'seen' : 'local', source: { kind: 'brief' }, palette: { colors: Object.values(ramps).flat(), ramps }, planes, shapes, light, motion, regions };
+  // a scene larger than the frame opens somewhere: the default made explicit (the left end, at the scene's foot)
+  const wide = scene[0] > size[0] || scene[1] > size[1], start = Array.isArray(b.start) ? [b.start[0], b.start[1]] : wide ? [r3(size[0] / 2 / scene[0]), r3(1 - size[1] / 2 / scene[1])] : null;
+  return { version: PLAN_VERSION, size: [size[0], size[1]], scene, ...(start ? { start } : {}), seed: o.seed ?? b.seed ?? 1, tones: b.tones === 'seen' ? 'seen' : 'local', source: { kind: 'brief' }, palette: { colors: Object.values(ramps).flat(), ramps }, planes, shapes, light, motion, regions };
 }
 
 // ---------------------------------------------------------------- a blockout picture, in Node
@@ -825,10 +889,11 @@ export function planFromBrief(brief, o = {}) {
  * with their haze, a plain key over the normals, the fill and the lamps as soft pools. It shows the COMPOSITION and
  * the light layout, for looking at beside the reference; the engine's own renderer is what a page shows.
  * @param {any} plan @param {{ view?: [number, number], cam?: number, forms?: boolean }} [o]
- *   cam: the camera's left edge in world px (default: the scene's centre) · forms: true = paint every shape through
+ *   cam: the camera's left edge in world px (default: the plan's first view, planFirstView) · forms: true = paint every shape through
  *   the surface primitives (its material's pattern in its form's own u, v); the default is FLAT fills, each with the
  *   normal of its form kind: the masses, their tones and the light's layout, which is what a first pass is for
- * @returns {Promise<{ image: Img, warnings: string[], blockout: ReturnType<typeof blockoutScene> }>}
+ * @returns {Promise<{ image: Img, warnings: string[], blockout: ReturnType<typeof blockoutScene>, cam: [number, number] }>}
+ *   cam: the camera the picture was taken at (world px)
  */
 export async function renderBlockout(plan, o = {}) {
   const E = new URL('../../assets/engine/', import.meta.url).href;
@@ -842,7 +907,7 @@ export async function renderBlockout(plan, o = {}) {
   }
   const view = /** @type {[number, number]} */ (o.view ?? plan.size), B = blockoutScene(plan, { view, paint });
   const baked = bakeScene({ layers: B.stack.layers, stages: B.stages, view, size: B.size, seed: B.seed });
-  const [VW, VH] = view, out = createImage(VW, VH), camX = o.cam ?? Math.round((B.size[0] - VW) / 2), camY = Math.round((B.size[1] - VH) / 2);
+  const [VW, VH] = view, out = createImage(VW, VH), camX = clamp(Math.round(o.cam ?? B.first[0]), 0, B.size[0] - VW), camY = B.first[1];
   const lin = (/** @type {number} */ c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   const srgb = (/** @type {number} */ v) => Math.round(255 * clamp(v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055, 0, 1));
   const hz = plan.light?.haze, hzc = hz && Number.isInteger(hz.color) ? [lin((hz.color >> 16) & 255), lin((hz.color >> 8) & 255), lin(hz.color & 255)] : [0.2, 0.2, 0.22];
@@ -882,50 +947,198 @@ export async function renderBlockout(plan, o = {}) {
       for (let c = 0; c < 3; c++) out.data[j + c] = srgb(lin(out.data[j + c]) * (1 + t) + lc[c] * t * 0.5);
     }
   }
-  return { image: out, warnings: [...B.warnings, ...baked.stats.warnings], blockout: B };
+  return { image: out, warnings: [...B.warnings, ...baked.stats.warnings], blockout: B, cam: [camX, camY] };
 }
 
 const PLANE_INK = [[255, 96, 96, 255], [255, 190, 80, 255], [120, 220, 120, 255], [90, 200, 255, 255], [190, 140, 255, 255], [255, 130, 220, 255], [200, 200, 200, 255], [255, 255, 140, 255]];
 
 /**
- * The annotated sheet of a plan: the picture (when there is one) with every shape's box in its plane's colour, the
- * lamps as rings, the mirror lines, the key's direction and the named regions; beside it the blockout when given, and
- * a legend with the planes' value ranges and the palette ramps.
- * @param {any} plan @param {{ picture?: Img | null, blockout?: Img | null, scale?: number }} [o] @returns {Img}
+ * The annotated sheet of a plan: the picture (when there is one), the PLAN cell with every shape's box in its plane's
+ * colour, the lamps as dotted rings, the mirror lines, the key's direction and the named regions; beside it the
+ * blockout when given, and a legend with the planes' value ranges and the palette ramps. The plan cell has the
+ * SCENE's proportions (a scene two frames wide is drawn two frames wide) and, when the scene is larger than the
+ * frame, a white rectangle marks the view the blockout beside it shows; the two labels say which is which.
+ * @param {any} plan @param {{ picture?: Img | null, blockout?: Img | null, scale?: number, cam?: [number, number] | null }} [o]
+ *   cam: the camera the blockout was rendered at, px of the scene at plan.size (default: the plan's first view)
+ * @returns {Img}
  */
 export function planSheet(plan, o = {}) {
-  const [W, H] = plan.size, k = o.scale ?? Math.max(1, Math.min(3, Math.round(720 / Math.max(W, H)))), cw = W * k, ch = H * k, pad = 6;
+  const [W, H] = plan.size, V = planFirstView(plan), [SW, SH] = V.size, wide = SW > W || SH > H;
+  const k = o.scale ?? Math.max(1, Math.min(3, Math.round(720 / Math.max(SW, SH)))), cw = W * k, ch = H * k, pw = SW * k, ph = SH * k, pad = 6;
+  const cam = o.cam ?? [V.first[0], V.first[1]];
   const cells = [o.picture ? 'reference' : null, 'plan', o.blockout ? 'blockout' : null].filter(Boolean), legendH = 14 + 10 * (plan.planes.length + Object.keys(plan.palette.ramps).length + 3);
-  const sheet = createImage(pad + cells.length * (cw + pad), pad + 10 + ch + pad + legendH, [17, 17, 17, 255]);
-  const fit = (/** @type {Img} */ im) => { const a = W / H, c = cropAspect(im, a); return c.width >= cw ? resizeBox(/** @type {any} */ (c), cw, ch) : resizeNearest(/** @type {any} */ (c), cw, ch); };
+  const widthOf = (/** @type {any} */ c) => (c === 'plan' ? pw : cw), rowH = Math.max(ch, ph);
+  const sheet = createImage(pad + cells.reduce((n, c) => n + widthOf(c) + pad, 0), pad + 10 + rowH + pad + legendH, [17, 17, 17, 255]);
+  const fit = (/** @type {Img} */ im, /** @type {number} */ w, /** @type {number} */ h) => { const c = cropAspect(im, w / h); return c.width >= w ? resizeBox(/** @type {any} */ (c), w, h) : resizeNearest(/** @type {any} */ (c), w, h); };
   const ink = (/** @type {string} */ plane) => PLANE_INK[Math.max(0, plan.planes.findIndex((/** @type {any} */ p) => p.name === plane)) % PLANE_INK.length];
+  const white = [255, 255, 255, 255], frames = `${r2(SW / W)} × ${r2(SH / H)} frames`;
   let x = pad;
   for (const cell of cells) {
-    drawLabel(sheet, x, pad, /** @type {string} */ (cell), [255, 255, 255, 255], 1, [0, 0, 0, 0]);
     const y = pad + 10;
-    if (cell === 'reference') blit(sheet, fit(/** @type {Img} */ (o.picture)), x, y);
-    else if (cell === 'blockout') blit(sheet, fit(/** @type {Img} */ (o.blockout)), x, y);
+    const label = cell === 'plan' && wide ? `plan: the whole scene, ${frames}; the white box is the view the blockout shows`
+      : cell === 'blockout' && wide ? `blockout: x ${cam[0]}–${cam[0] + W} of ${SW}` : /** @type {string} */ (cell);
+    drawLabel(sheet, x, pad, label, white, 1, [0, 0, 0, 0]);
+    if (cell === 'reference') blit(sheet, fit(/** @type {Img} */ (o.picture), cw, ch), x, y);
+    else if (cell === 'blockout') blit(sheet, fit(/** @type {Img} */ (o.blockout), cw, ch), x, y);
     else {
-      if (o.picture) { const f = fit(o.picture); for (let i = 0; i < f.data.length; i += 4) { f.data[i] >>= 1; f.data[i + 1] >>= 1; f.data[i + 2] >>= 1; } blit(sheet, f, x, y); }
+      // every mark stays inside the plan cell: a ring or a box that runs past it is cut at its edge
+      const dot = (/** @type {number} */ px, /** @type {number} */ py, /** @type {number[]} */ c, /** @type {number} */ w = 1, /** @type {number} */ h = 1) => {
+        const ax = Math.max(x, px), ay = Math.max(y, py), bx = Math.min(x + pw, px + w), by = Math.min(y + ph, py + h);
+        if (bx > ax && by > ay) fillRect(sheet, ax, ay, bx - ax, by - ay, c);
+      };
+      if (o.picture) { const f = fit(o.picture, pw, ph); for (let i = 0; i < f.data.length; i += 4) { f.data[i] >>= 1; f.data[i + 1] >>= 1; f.data[i + 2] >>= 1; } blit(sheet, f, x, y); }
       for (const s of plan.shapes) {
         const b = planShapeBox(s.shape); if (!b) continue;
-        const c = ink(s.plane), bx = Math.round(x + b[0] * cw), by = Math.round(y + b[1] * ch), bw = Math.max(2, Math.round(b[2] * cw)), bh = Math.max(2, Math.round(b[3] * ch));
-        if (Array.isArray(s.shape.outline)) { const p = s.shape.outline; for (let i = 0; i < p.length; i++) { const a = p[i], q = p[(i + 1) % p.length], n = Math.max(1, Math.round(Math.hypot((q[0] - a[0]) * cw, (q[1] - a[1]) * ch))); for (let t = 0; t <= n; t++) fillRect(sheet, Math.round(x + (a[0] + (q[0] - a[0]) * t / n) * cw), Math.round(y + (a[1] + (q[1] - a[1]) * t / n) * ch), 1, 1, c); } }
-        else strokeRect(sheet, bx, by, bw, bh, c, 1);
-        if (bw > 40 && bh > 12) drawLabel(sheet, bx + 2, by + 2, `${s.id}${s.form && s.form.kind !== 'flat' ? ' ' + s.form.kind : ''}${s.role && s.role !== 'mass' ? ' ' + s.role : ''}`, c, 1);
+        const c = ink(s.plane), bx = Math.round(x + b[0] * pw), by = Math.round(y + b[1] * ph), bw = Math.max(2, Math.round(b[2] * pw)), bh = Math.max(2, Math.round(b[3] * ph));
+        if (Array.isArray(s.shape.outline)) { const p = s.shape.outline; for (let i = 0; i < p.length; i++) { const a = p[i], q = p[(i + 1) % p.length], n = Math.max(1, Math.round(Math.hypot((q[0] - a[0]) * pw, (q[1] - a[1]) * ph))); for (let t = 0; t <= n; t++) dot(Math.round(x + (a[0] + (q[0] - a[0]) * t / n) * pw), Math.round(y + (a[1] + (q[1] - a[1]) * t / n) * ph), c); } }
+        else { dot(bx, by, c, bw, 1); dot(bx, by + bh - 1, c, bw, 1); dot(bx, by, c, 1, bh); dot(bx + bw - 1, by, c, 1, bh); }
+        if (bw > 40 && bh > 12 && bx >= x && by >= y) drawLabel(sheet, bx + 2, by + 2, `${s.id}${s.figure === true ? ' figure' : ''}${s.form && s.form.kind !== 'flat' ? ' ' + s.form.kind : ''}${s.role && s.role !== 'mass' ? ' ' + s.role : ''}`, c, 1);
       }
-      for (const l of plan.light.lamps || []) { const cx = x + l.x * cw, cy = y + l.y * ch, r = l.radius * Math.min(cw, ch); for (let a = 0; a < 64; a++) fillRect(sheet, Math.round(cx + Math.cos((a / 64) * 6.2832) * r), Math.round(cy + Math.sin((a / 64) * 6.2832) * r), 1, 1, [255, 255, 255, 255]); fillRect(sheet, Math.round(cx) - 1, Math.round(cy) - 1, 3, 3, [(l.color >> 16) & 255, (l.color >> 8) & 255, l.color & 255, 255]); }
-      for (const m of plan.light.mirrors || []) { if (m.axis === 'y') for (let u = 0; u < cw; u += 4) fillRect(sheet, x + u, Math.round(y + m.line * ch), 2, 1, [120, 255, 255, 255]); else for (let v = 0; v < ch; v += 4) fillRect(sheet, Math.round(x + m.line * cw), y + v, 1, 2, [120, 255, 255, 255]); }
-      const ky = plan.light.key; if (ky) { const a = (ky.azimuth * Math.PI) / 180, ox = x + cw / 2, oy = y + ch / 2, len = Math.min(cw, ch) * 0.3; for (let t = 0; t <= len; t++) fillRect(sheet, Math.round(ox + Math.cos(a) * (len - t)), Math.round(oy - Math.sin(a) * (len - t)), t < 8 ? 3 : 1, t < 8 ? 3 : 1, [255, 255, 0, 255]); }
+      for (const l of plan.light.lamps || []) {
+        // a lamp's reach as a dotted ring: a dash of 2 px every 4 px of its length, whatever its radius
+        const cx = x + l.x * pw, cy = y + l.y * ph, r = l.radius * Math.min(cw, ch), n = Math.max(12, Math.ceil((2 * Math.PI * r) / 4));
+        for (let a = 0; a < n; a++) { const t = (a / n) * 2 * Math.PI; dot(Math.round(cx + Math.cos(t) * r), Math.round(cy + Math.sin(t) * r), white, 2, 2); }
+        dot(Math.round(cx) - 1, Math.round(cy) - 1, [(l.color >> 16) & 255, (l.color >> 8) & 255, l.color & 255, 255], 3, 3);
+      }
+      for (const m of plan.light.mirrors || []) { if (m.axis === 'y') for (let u = 0; u < pw; u += 4) dot(x + u, Math.round(y + m.line * ph), [120, 255, 255, 255], 2, 1); else for (let v = 0; v < ph; v += 4) dot(Math.round(x + m.line * pw), y + v, [120, 255, 255, 255], 1, 2); }
+      const ky = plan.light.key; if (ky) { const a = (ky.azimuth * Math.PI) / 180, ox = x + pw / 2, oy = y + ph / 2, len = Math.min(pw, ph) * 0.3; for (let t = 0; t <= len; t++) dot(Math.round(ox + Math.cos(a) * (len - t)), Math.round(oy - Math.sin(a) * (len - t)), [255, 255, 0, 255], t < 8 ? 3 : 1, t < 8 ? 3 : 1); }
+      if (wide) { const vx = x + cam[0] * k, vy = y + cam[1] * k; dot(vx, vy, white, cw, 2); dot(vx, vy + ch - 2, white, cw, 2); dot(vx, vy, white, 2, ch); dot(vx + cw - 2, vy, white, 2, ch); }
     }
-    x += cw + pad;
+    x += widthOf(cell) + pad;
   }
-  let ly = pad + 10 + ch + pad;
+  let ly = pad + 10 + rowH + pad;
   const ky = plan.light.key;
-  drawLabel(sheet, pad, ly, `key ${ky ? `from ${ky.azimuth} deg, elevation ${ky.elevation}${ky.behind ? ', BEHIND the scene' : ''}` : '?'} (yellow, the square end is the source) · haze ${plan.light.haze ? `${Math.round(plan.light.haze.from * 100)} to ${Math.round(plan.light.haze.to * 100)} %` : '?'} · ${plan.light.lamps.length} lamp(s) · ${plan.light.mirrors.length} mirror(s) · ${plan.shapes.length} shapes`, [220, 220, 220, 255], 1, [0, 0, 0, 0]); ly += 12;
+  drawLabel(sheet, pad, ly, `key ${ky ? `from ${ky.azimuth} deg, elevation ${ky.elevation}${ky.behind ? ', BEHIND the scene' : ''}` : '?'} (yellow, the square end is the source) · haze ${plan.light.haze ? `${Math.round(plan.light.haze.from * 100)} to ${Math.round(plan.light.haze.to * 100)} %` : '?'} · ${plan.light.lamps.length} lamp(s), each ring its reach · ${plan.light.mirrors.length} mirror(s) · ${plan.shapes.length} shapes`, [220, 220, 220, 255], 1, [0, 0, 0, 0]); ly += 12;
   for (const p of plan.planes) { const c = ink(p.name); fillRect(sheet, pad, ly, 8, 8, c); drawLabel(sheet, pad + 12, ly, `${p.name}  depth ${p.depth}  value ${p.value ? p.value.join(' to ') : '?'}  ${plan.shapes.filter((/** @type {any} */ s) => s.plane === p.name).length} shape(s)`, c, 1, [0, 0, 0, 0]); ly += 10; }
   for (const [name, ramp] of Object.entries(plan.palette.ramps)) { /** @type {number[]} */ (ramp).forEach((c, i) => fillRect(sheet, pad + i * 10, ly, 9, 8, [(c >> 16) & 255, (c >> 8) & 255, c & 255, 255])); drawLabel(sheet, pad + /** @type {number[]} */ (ramp).length * 10 + 4, ly, name, [200, 200, 200, 255], 1, [0, 0, 0, 0]); ly += 10; }
   return sheet;
+}
+
+// ---------------------------------------------------------------- what a plan will look like, before it is built
+
+/** Limits of the plan notes. behind: the least share of the first view a plane behind the play plane shows · open: the
+ *  most the sky and the play plane hold together · near: the share a near plane holds · ground: the most a slab's cut
+ *  face holds · ambient: the darkest near ambient that is not close to black · in: the share of a region the first view
+ *  must hold for the region to count as in it · cells: the samples across the view the shares are counted on */
+export const PLAN_NOTE = Object.freeze({ behind: 0.08, open: 0.85, near: [0.1, 0.2], ground: 0.12, ambient: 0.05, in: 1 / 3, cells: 240 });
+
+/** Is (x, y) inside a polygon (even-odd)? @param {number[][]} pts @param {number} x @param {number} y */
+function inPoly(pts, x, y) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * How much of the first view each plane shows: the plan's shapes laid over each other, nearest plane on top, sampled
+ * on a coarse grid (no bake; an edge treatment is not counted). `open` is what no shape covers.
+ * @param {any} plan @returns {{ planes: { name: string, depth: number, share: number }[], open: number, first: number[], size: number[] }}
+ */
+export function planShares(plan) {
+  const B = blockoutScene(plan, { view: plan.size }), [fx, fy, VW, VH] = B.first;
+  const order = [...plan.planes].filter((/** @type {any} */ p) => p && B.layerOf[p.name]).sort((/** @type {any} */ a, /** @type {any} */ b) => (a.name === 'sky' ? 2 : a.depth) - (b.name === 'sky' ? 2 : b.depth));
+  const nx = PLAN_NOTE.cells, ny = Math.max(8, Math.round((nx * VH) / VW)), count = new Map(order.map((/** @type {any} */ p) => [p.name, 0]));
+  let open = 0;
+  const rows = order.map((/** @type {any} */ p) => {
+    const layer = B.stack.layers.find((l) => l.name === B.layerOf[p.name]), par = layer ? (Array.isArray(layer.parallax) ? layer.parallax : [layer.parallax, layer.parallax]) : [1, 1];
+    const box = B.layerBox[B.layerOf[p.name]] || B.size;
+    return { p, par, box, shapes: plan.shapes.filter((/** @type {any} */ s) => s.plane === p.name).map((/** @type {any} */ s) => ({ d: s.shape, b: planShapeBox(s.shape) })).filter((/** @type {any} */ q) => q.b) };
+  });
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const sx = ((i + 0.5) / nx) * VW, sy = ((j + 0.5) / ny) * VH;
+    let hit = null;
+    for (const r of rows) {
+      const u = (sx + fx * r.par[0]) / r.box[0], v = (sy + fy * r.par[1]) / r.box[1];
+      if (r.shapes.some((/** @type {any} */ q) => u >= q.b[0] && u < q.b[0] + q.b[2] && v >= q.b[1] && v < q.b[1] + q.b[3]
+        && (Array.isArray(q.d.outline) ? inPoly(q.d.outline, u, v) : q.d.kind === 'ellipse' ? ((u - q.b[0] - q.b[2] / 2) / (q.b[2] / 2)) ** 2 + ((v - q.b[1] - q.b[3] / 2) / (q.b[3] / 2)) ** 2 <= 1 : true))) { hit = r.p.name; break; }
+    }
+    if (hit) count.set(hit, /** @type {number} */ (count.get(hit)) + 1); else open++;
+  }
+  return { planes: order.map((/** @type {any} */ p) => ({ name: p.name, depth: p.depth, share: /** @type {number} */ (count.get(p.name)) / (nx * ny) })), open: open / (nx * ny), first: B.first, size: B.size };
+}
+
+/**
+ * What a plan that loads will still get wrong in the frame, one line each, every line starting with "PLAN: ". They
+ * are advice on the composition, not faults of the file: `refkit plan` and `plan-check` print them after the
+ * problems and they do not change the exit code. Lines: the share of the first view each plane shows (a plane
+ * behind the play plane under 8 %, the sky and the play plane over 85 % together, no near plane or one outside
+ * 10–20 %), a slab's cut face over 12 % of the frame, a fill whose ambient is close to black, a shape that is moved
+ * by two rows, a figure under the height it reads at, and, for a scene larger than the frame, which named regions
+ * the first view holds.
+ * @param {any} plan a plan with no `invalid:` line @returns {string[]}
+ */
+export function planNotes(plan) {
+  /** @type {string[]} */ const out = [];
+  const note = (/** @type {string} */ t) => out.push(`PLAN: ${t}`), pc = (/** @type {number} */ v) => `${Math.round(v * 1000) / 10} %`;
+  if (!plan || !Array.isArray(plan.size) || !Array.isArray(plan.planes) || !plan.planes.some((/** @type {any} */ p) => p && p.depth === 0) || !Array.isArray(plan.shapes)) return out;
+  /** @type {ReturnType<typeof planShares>} */ let S;
+  try { S = planShares(plan); } catch { return out; }
+  const [W, H] = plan.size;
+  const play = S.planes.find((p) => p.depth === 0 && p.name !== 'sky'), sky = S.planes.find((p) => p.name === 'sky');
+  const behind = S.planes.filter((p) => p.depth > 0 && p.name !== 'sky'), near = S.planes.filter((p) => p.depth < 0);
+  // ---- plane shares
+  for (const p of behind) if (plan.shapes.some((/** @type {any} */ s) => s.plane === p.name) && p.share < PLAN_NOTE.behind) note(`plane "${p.name}" shows ${pc(p.share)} of the first view: a plane behind the play plane reads as depth from ${pc(PLAN_NOTE.behind)} up; give it more of the frame, or merge it into its neighbour (ref.mjs primitives 4)`);
+  const openShare = (sky ? sky.share : 0) + S.open + (play ? play.share : 0);
+  if (play && openShare > PLAN_NOTE.open) note(`the sky and the play plane hold ${pc(openShare)} of the first view (${pc(PLAN_NOTE.open)} at most): the planes behind the play plane show ${pc(behind.reduce((n, p) => n + p.share, 0))}, too little to read as depth; let them show more (ref.mjs primitives 4)`);
+  const nearShare = near.reduce((n, p) => n + p.share, 0);
+  if (!near.length || nearShare === 0) note(`no shape on a plane in front of the play plane: a near plane of ${pc(PLAN_NOTE.near[0])} to ${pc(PLAN_NOTE.near[1])} of the frame, in two or three tones with a broken edge, frames a view (a shape on plane "fore"; ref.mjs primitives 4)`);
+  else if (nearShare < PLAN_NOTE.near[0] * 0.5 || nearShare > PLAN_NOTE.near[1] * 1.5) note(`the near plane shows ${pc(nearShare)} of the first view: ${pc(PLAN_NOTE.near[0])} to ${pc(PLAN_NOTE.near[1])} frames a view without hiding it (ref.mjs primitives 4)`);
+  // ---- ground seen in section
+  const [fx, fy, VW, VH] = S.first;
+  // the share of the first view the slabs' boxes cover together (sampled: two slabs that overlap count once)
+  const slabs = plan.shapes.map((/** @type {any} */ s) => (play && s.plane === play.name && s.material && s.material.cast === 'slab' ? planShapeBox(s.shape) : null)).filter(Boolean);
+  let hit = 0;
+  const nx = PLAN_NOTE.cells, ny = Math.max(8, Math.round((nx * VH) / VW));
+  if (slabs.length) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const u = (fx + ((i + 0.5) / nx) * VW) / S.size[0], v = (fy + ((j + 0.5) / ny) * VH) / S.size[1];
+    if (slabs.some((/** @type {any} */ b) => u >= b[0] && u < b[0] + b[2] && v >= b[1] && v < b[1] + b[3])) hit++;
+  }
+  const slab = hit / (nx * ny);
+  if (slab > PLAN_NOTE.ground + 0.005) note(`ground seen in section (cast 'slab') holds ${pc(slab)} of the first view (${pc(PLAN_NOTE.ground)} at most as one face): a slab's face is in its own shade, so raise the ground line, or paint its face as strata (ref.mjs surfaces 8)`);
+  // ---- the fill
+  const fill = plan.light && plan.light.fill, hz = plan.light && plan.light.haze;
+  if (fill && typeof fill.near === 'number') {
+    const lin = (/** @type {number} */ v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)), amb = lin(fill.near);
+    if (amb < PLAN_NOTE.ambient) note(`light.fill.near ${fill.near} is an ambient of ${amb.toFixed(3)}${hz && Number.isInteger(hz.color) ? ' on the haze colour\'s strongest channel' : ''}: fill is a TONE (how light the shade looks), not env.ambient, and under ${PLAN_NOTE.ambient} the shade is close to black; an ambient of .10 to .20 is a fill.near of 0.35 to 0.48 (ref.mjs light 3)`);
+  }
+  // ---- lamps and light sources
+  (plan.light && Array.isArray(plan.light.lamps) ? plan.light.lamps : []).forEach((/** @type {any} */ l, /** @type {number} */ i) => {
+    const on = typeof l.x === 'number' && typeof l.y === 'number' ? lampStandsOn(plan, l) : null, cast = on && on.material && on.material.cast;
+    if (cast === 'form' || cast === 'slab') note(`lamp ${i + 1} stands on shape "${on.id}" (cast '${cast}'): a mass that casts shuts in a light that stands on it (a small hard pool, the face round it dark); cast 'none' lets the lamp light it, or move the lamp off the shape`);
+  });
+  for (const s of plan.shapes) {
+    const e = s.material && s.material.emis;
+    if (typeof e === 'number' && e > 0 && e < 2) note(`shape "${s.id}" has emis ${e}: emis is a byte, 0 to 255, and ${e} glows at nothing; a light's body is ${LIGHT_RANGE[0]} to ${LIGHT_RANGE[1]} (a shape with the role light and no emis gets ${LIGHT_EMIS})`);
+  }
+  // ---- motion: one shape moved by two rows
+  /** @type {Map<string, string[]>} */ const ops = new Map();
+  for (const m of plan.motion || []) { const l = ops.get(m.shape) || []; l.push(String(m.op)); ops.set(m.shape, l); }
+  for (const [shape, l] of ops) if (l.length > 1 && new Set(l).size === l.length) note(`shape "${shape}" has ${l.length} motion rows (${l.join(', ')}): each becomes an operator of its own; keep them only when the shape does all of it`);
+  // ---- figures
+  for (const s of plan.shapes) {
+    const b = s.figure === true ? planShapeBox(s.shape) : null;
+    if (!b) continue;
+    const h = Math.round(b[3] * (play && s.plane === play.name ? S.size[1] : H));
+    if (h < 14) note(`figure "${s.id}" is ${h} px tall at ${W}x${H}: under 14 px a body plan has no room for its parts; draw it as a tiny figure (ref.mjs characters 0.5) or make it taller`);
+    else if (h < 24) note(`figure "${s.id}" is ${h} px tall at ${W}x${H}: it reads as a body with no face (a face needs 24 px; a subject the frame is about, 40) (ref.mjs characters 1)`);
+  }
+  // ---- the first view of a scene larger than the frame
+  if (S.size[0] > W || S.size[1] > H) {
+    const where = `x ${fx}–${fx + VW}${S.size[1] > H ? `, y ${fy}–${fy + VH}` : ''} of a ${S.size[0]}x${S.size[1]} scene`;
+    /** @type {string[]} */ const inView = [], outside = [];
+    for (const r of plan.regions || []) {
+      if (!r || !Array.isArray(r.box)) continue;
+      const x0 = r.box[0] * S.size[0], y0 = r.box[1] * S.size[1], w = r.box[2] * S.size[0], h = r.box[3] * S.size[1];
+      const ix = Math.max(0, Math.min(fx + VW, x0 + w) - Math.max(fx, x0)), iy = Math.max(0, Math.min(fy + VH, y0 + h) - Math.max(fy, y0));
+      (ix * iy >= w * h * PLAN_NOTE.in ? inView : outside).push(r.name);
+    }
+    if (!Array.isArray(plan.start)) note(`the scene is larger than the frame and the plan has no start: the first view is taken at the left end, at the scene's foot (${where}); set start: [x, y], the point the first view is centred on`);
+    if (outside.length) note(`the first view (${where}) holds ${inView.length} of ${inView.length + outside.length} named regions${inView.length ? ` (${inView.join(', ')})` : ''}; outside it: ${outside.join(', ')}. The first view holds the hero and the subjects the brief names: move them into it, or move start (ref.mjs formats 3)`);
+  }
+  return out;
 }
 
 export { validatePlan };

@@ -14,8 +14,12 @@
 //          it never shows a back.
 //
 //   BOXES  actorBox('hero', x, y, w, h, r.time)   in render: where an actor was drawn this frame (world px)
-//          actorBoxFrom('hero', fig, rx, ry, r.time)   the same from a figure's drawn box (fig.bounds)
-//          actorFigure('hero')                    the figure behind a box reported with actorBoxFrom (lit checks)
+//          actorBoxFrom('hero', fig, rx, ry, r.time)   the same from a figure's drawn box (fig.bounds); the figure's
+//                                                 cells are COPIED with the box, so one rig drawn in several cells
+//                                                 reports one box per cell, each with the silhouette it had there:
+//                                                 name them `<name>:<view>` ('walker:front', 'walker:side', …)
+//          actorFigure('hero')                    the figure behind a box reported with actorBoxFrom
+//          actorSnapshot('hero')                  that figure as it was when the box was reported (the lit checks read it)
 //          actorBoxes()                           every box reported so far: [{ name, x, y, w, h, t }] (scripts read it
 //                                                 after a render to crop the moving actor; boxes keep their last value)
 //          actorBoxesClear()
@@ -156,23 +160,67 @@ export function actorBox(name, x, y, w, h, t = 0) {
 const BB = new Float64Array(4);
 /** @type {Map<string, import('./figure.js').Figure>} */
 const FIGS = new Map();
+
 /**
- * Report a figure's drawn box (fig.bounds at the root it was drawn at). The figure is remembered with the box, so a
- * check of the lit frame (checkActorsLit in readable.js) can read its exact silhouette.
+ * @typedef {Object} FigureSnapshot   a figure as it was drawn: what the checks of readable.js read (figureMask,
+ *   faceMask, partGroups and the view rules take it in place of the figure)
+ * @property {import('./figure.js').Figure} fig   the live figure
+ * @property {Readonly<Record<string, number>>} part @property {number[]} colors
+ * @property {import('./figure.js').Figure['info']} info
+ * @property {{ w: number, h: number, ox: number, oy: number, bb: Int32Array, part: Uint8Array, tone: Uint8Array }} G
+ * @property {number} front @property {number} turn @property {Uint8Array} squeezed
+ * @property {import('./figure.js').RigFacts | null} rig
+ */
+/** @type {Map<string, FigureSnapshot>} */
+const SNAPS = new Map();
+
+/** @param {FigureSnapshot | undefined} sn @param {import('./figure.js').Figure} fig @returns {FigureSnapshot} */
+function snapshotOf(sn, fig) {
+  const G = fig.G, n = G.w * G.h;
+  if (!sn || sn.fig !== fig || sn.G.part.length !== n) {
+    sn = { fig, part: fig.part, colors: fig.colors, info: fig.info, front: 0, turn: 1, squeezed: new Uint8Array(fig.squeezed.length), rig: null,
+      G: { w: G.w, h: G.h, ox: G.ox, oy: G.oy, bb: new Int32Array(4), part: new Uint8Array(n), tone: new Uint8Array(n) } };
+  }
+  sn.G.part.set(G.part); sn.G.tone.set(G.tone); sn.G.bb.set(G.bb);
+  sn.front = fig.front; sn.turn = fig.turn; sn.squeezed.set(fig.squeezed);
+  const rg = fig.rig;
+  if (!rg) sn.rig = null;
+  else {
+    let c = sn.rig;
+    if (!c || c.legs !== rg.legs) {
+      c = sn.rig = { legs: rg.legs, feet: rg.feet, head: rg.head, face: rg.face, pairs: rg.pairs, v: new Float64Array(rg.v.length),
+        eyes: rg.eyes ? { want: rg.eyes.want, on: new Uint8Array(2), x: new Int32Array(2), y: new Int32Array(2), w: rg.eyes.w, h: rg.eyes.h } : null };
+    }
+    c.v.set(rg.v);
+    if (c.eyes && rg.eyes) { c.eyes.on.set(rg.eyes.on); c.eyes.x.set(rg.eyes.x); c.eyes.y.set(rg.eyes.y); c.eyes.want = rg.eyes.want; c.eyes.w = rg.eyes.w; c.eyes.h = rg.eyes.h; }
+  }
+  return sn;
+}
+
+/**
+ * Report a figure's drawn box (fig.bounds at the root it was drawn at). The figure's cells are copied with the box
+ * (two typed-array copies of the grid, no allocation after the first report of a name), so a check of the lit frame
+ * (checkActorsLit in readable.js) reads the exact silhouette this box was drawn with, even when the same rig is
+ * built again for another cell before the check runs. One name is one box: a sheet names a box per cell.
  * @param {string} name @param {import('./figure.js').Figure} fig @param {number} x @param {number} y @param {number} [t]
  * @returns {ActorBox}
  */
 export function actorBoxFrom(name, fig, x, y, t = 0) {
   fig.bounds(x, y, BB);
   if (FIGS.get(name) !== fig) FIGS.set(name, fig);
+  const old = SNAPS.get(name), sn = snapshotOf(old, fig);
+  if (sn !== old) SNAPS.set(name, sn);
   return actorBox(name, BB[0], BB[1], BB[2], BB[3], t);
 }
 
 /** The figure last reported under `name` by actorBoxFrom (undefined for boxes reported another way). @param {string} name */
 export const actorFigure = (name) => FIGS.get(name);
 
+/** The figure as it was when `name` was last reported by actorBoxFrom (undefined otherwise). @param {string} name */
+export const actorSnapshot = (name) => SNAPS.get(name);
+
 /** Every box reported so far (the live objects: copy them if you keep them). @returns {ReadonlyArray<ActorBox>} */
 export const actorBoxes = () => BOXES;
 
 /** Forget every box. */
-export function actorBoxesClear() { BOXES.length = 0; FIGS.clear(); }
+export function actorBoxesClear() { BOXES.length = 0; FIGS.clear(); SNAPS.clear(); }

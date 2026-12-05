@@ -110,7 +110,7 @@ export * from './gfx/batch.js';
 export * from './gfx/governor.js';
 export * from './gfx/gl.js';
 export * from './gfx/arealight.js';
-export { envPeriod, envDrift } from './gfx/lightenv.js';
+export { envPeriod, envDrift, ditherNotice, DITHER_MAX } from './gfx/lightenv.js';
 export { LIGHT_KIND, POINT_BUDGET, COMPOSITE_MODE } from './gfx/passes/composite.js';
 export { FxBatch, FX_POINT_STRIDE } from './gfx/passes/fx.js';
 export { UiBatch } from './gfx/passes/uipass.js';

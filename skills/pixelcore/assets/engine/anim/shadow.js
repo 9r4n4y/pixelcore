@@ -11,6 +11,9 @@
 //
 // contactShadow: `steps` nested ellipses (default 3), each a third of `alpha`, so the core is darkest and the rim is
 // a stepped falloff that reads as soft at pixel scale. It shrinks and fades with the lift (height above the ground).
+// Only the LOWER half is drawn, from the ground row down: the shadow stays on the floor and never climbs the wall or
+// the background that starts above the ground row. `full: true` draws the whole ellipse centred on the ground row:
+// for a floor seen from above, with floor behind the feet as well as in front of them.
 // wallShadow: every silhouette rect of the figure's display list is projected from the light: a point P lands at
 // L + (P − L)·(1 + depth), where depth = (wall distance behind the figure) / (light distance in front of it). Far from
 // the light (beyond `reach`) it fades out; a second, larger layer at half strength is the penumbra.
@@ -28,27 +31,37 @@ const FX_SHADOW = { blend: /** @type {const} */ ('alpha'), lit: false, gain: 1, 
 
 /**
  * A soft contact shadow under a figure.
- * @param {{ style: (s: any) => any, ellipse: (x: number, y: number, rx: number, ry: number, c: number, a?: number) => any }} fx  r.fx
+ * @param {{ style: (s: any) => any, ellipse: (x: number, y: number, rx: number, ry: number, c: number, a?: number) => any,
+ *   rect?: (x: number, y: number, w: number, h: number, c: number, a?: number) => any }} fx  r.fx (a stand-in without
+ *   `rect` gets the whole ellipse)
  * @param {number} x       centre between the feet (world px)
- * @param {number} y       the ground row it stands on (world px)
+ * @param {number} y       the ground row it stands on (world px): the shadow's top row
  * @param {number} w       shadow width px (≈ 0.8–1.1 × the figure's footprint; a biped ≈ 0.5 H, a quadruped ≈ its body length)
  * @param {number} z       depth: just BEHIND the figure (its z + 0.004), so it hides under the figure's own pixels
  * @param {number} [lift]  height of the feet above the ground, px (jumping, flying): smaller and fainter (default 0)
  * @param {number} [alpha] darkness of the core 0..1 (default 0.5)
  * @param {number} [steps] nested ellipses (default 3)
  * @param {number} [color] default 0x000000 (a dark cool tone reads warmer light around it)
+ * @param {boolean} [full] the whole ellipse, centred on the ground row (default false: the lower half, on the floor)
  * @returns {number} ellipses drawn
  */
-export function contactShadow(fx, x, y, w, z, lift = 0, alpha = 0.5, steps = 3, color = 0x000000) {
+export function contactShadow(fx, x, y, w, z, lift = 0, alpha = 0.5, steps = 3, color = 0x000000, full = false) {
   const k = Math.max(0, 1 - lift / Math.max(8, w * 1.5));        // fades out by a lift of 1.5 × its width
   if (k <= 0.02 || w < 1) return 0;
   FX_SHADOW.z = z;
   fx.style(FX_SHADOW);
   const rx = w * 0.5 * (0.6 + 0.4 * k), ry = Math.max(1, rx * 0.22), cy = Math.floor(y) + 0.5;
-  const n = Math.max(1, steps | 0), a = (alpha * k) / n;
+  const n = Math.max(1, steps | 0), a = (alpha * k) / n, gx = Math.floor(x), gy = Math.floor(y);
   for (let i = 0; i < n; i++) {
-    const f = 1 - (0.75 * i) / n;
-    fx.ellipse(Math.floor(x) + 0.5, cy, Math.max(0.6, rx * f), Math.max(0.6, ry * (1 - (0.5 * i) / n)), color, a);
+    const f = 1 - (0.75 * i) / n, ex = Math.max(0.6, rx * f), ey = Math.max(0.6, ry * (1 - (0.5 * i) / n));
+    if (full || !fx.rect) { fx.ellipse(gx + 0.5, cy, ex, ey, color, a); continue; }
+    // the lower half as rows, the widest on the ground row: row j covers the ellipse at j + 0.5 below its centre line
+    for (let j = 0; j < ey; j++) {
+      const q = (j + 0.5) / ey;
+      if (q >= 1) break;
+      const hw = Math.floor(ex * Math.sqrt(1 - q * q));
+      fx.rect(gx - hw, gy + j, 2 * hw + 1, 1, color, a);
+    }
   }
   return n;
 }

@@ -96,23 +96,31 @@ Commands
       NOTE: compare measures mood (tone, palette, value layout), not content or craft. It saturates: below ~75
       means wrong mood/palette; above ~80 it stops tracking what a viewer sees. Use look.mjs for style metrics.
 
-  plan <img> [--size WxH] [--planes 3] [--out plan.json] [--sheet sheet.png] [--blockout out.png] [--forms]
-  plan --brief brief.json [--size WxH] [--out plan.json] [--sheet …] [--blockout …]      ·      plan --template [--size WxH]
+  plan <img> [--size WxH] [--planes 3] [--out plan.json] [--sheet sheet.png] [--blockout out.png] [--forms] [--cam x]
+  plan --brief brief.json [--size WxH] [--out plan.json] [--sheet …] [--blockout …]   ·   plan --template [--size WxH] [--kind game]
       ANY input to a PLAN (assets/engine/world/blockout.js): depth planes, the big shapes of each plane as boxes,
       ellipses or short outlines with a form and a material, the palette as ramps, the key, fill, haze, local lights,
       mirror lines, what would move, and the regions the checks compare. From a picture of any kind and aspect (pixel
       art, a photo, a sketch, a screenshot) it is a first pass of GUESSES to read and correct; from a brief it is your
-      answers with every default made explicit (--template prints an empty brief and the questions to answer). Places
+      answers with every default made explicit (--template prints an empty brief and the questions to answer; with
+      --kind game the brief is a level: a scene two frames wide, a start, the ground as a cast: "slab" shape). Places
       are fractions of the scene, lengths fractions of the frame's shorter side: one plan builds at any --size.
       --sheet: the picture, the plan drawn over it and the blockout side by side · --blockout: the plan's first render
       (baked in Node, no browser). The blockout is FLAT by default: every shape a fill in its tone with the normal of
       its form kind, which is what a first pass is for (the masses, their tones, the planes, the light's layout).
       --forms paints it through the surface primitives instead (each material's pattern in its form's own u, v): a
       look at the plan's materials, heavy on a plan read from a picture, where every pattern is a guess (--flat is
-      accepted and is the default). The problems plan-check would print are printed too.
+      accepted and is the default). On the sheet the plan cell has the SCENE's proportions and each lamp's reach is a
+      dotted ring. A scene larger than the frame: the blockout is ONE view of it, the plan's first view (the frame
+      centred on its start); a white box in the plan cell marks it, and --cam <x> moves it (the camera's left edge, px
+      of the scene). The problems plan-check would print are printed too, and after them the PLAN: lines.
 
   plan-check <plan.json>
       What a plan lacks or contradicts (missing: / invalid: / contradiction:), one line each. Exit 1 when there are any.
+      Then what a plan that loads will still get wrong in the frame, as PLAN: lines (advice; they never change the
+      exit code): the share of the first view each plane shows, ground in section over 12 % of the frame, a fill
+      whose ambient is close to black, a shape moved by two rows, a figure under the height it reads at, and which
+      named regions the first view of a scrolling scene holds.
 
   regions <render> [<ref>] --plan plan.json [--sheet out.png] [--view x,y,w,h] [--json]
       Every named region of the plan, the render against the reference: what the region is MADE OF, not its mean
@@ -127,8 +135,10 @@ Commands
       With no plan: areas of the picture that repeat px for px at an offset (one object stamped several times).
 
   figure <shot.png> --box x,y,w,h [--state name]
-      Does a figure of ANY body plan stand off what is behind it in this one lit shot, part by part (the box is cut
-      in three along its longer side)? One line per shot; run it per state from shot.mjs --at stills.
+      Do the px in the box stand off what is behind them in this one lit shot, part by part (the box is cut in
+      three along its longer side)? Without the figure's own masks this is a HINT: it cannot tell the figure from
+      another thing in the box. A page that reports its figures (actorBoxFrom) is judged with exact masks by
+      shot.mjs --at, round.mjs and record.mjs: that verdict decides. One line per shot.
 
 Unknown options are an error. Where the output is a positional (downsample quantize crop resize sheet frames),
 --out <file> may be given instead; an output that is also an input is refused.
@@ -154,7 +164,7 @@ const COMMAND_OPTS = {
   frames: ['fps', 'every', 'scale', 'start', 'dur', 'neighbor', 'prefix', 'sheet', 'cols', 'cell', 'max', 'out'],
   stats: ['cols', 'rows', 'chroma', 'json'],
   compare: ['json', 'diff', 'size', 'fit'],
-  plan: ['size', 'planes', 'out', 'sheet', 'blockout', 'brief', 'template', 'flat', 'forms', 'seed'], 'plan-check': [],
+  plan: ['size', 'planes', 'out', 'sheet', 'blockout', 'brief', 'template', 'flat', 'forms', 'seed', 'cam', 'kind'], 'plan-check': [],
   regions: ['plan', 'sheet', 'view', 'json'], objects: ['json'], figure: ['box', 'state', 'json'],
 };
 const OUT_POS = { downsample: 1, quantize: 1, crop: 1, resize: 1, sheet: 0, frames: 1 };
@@ -903,7 +913,7 @@ async function cmdPlan({ pos, opt }) {
   const size = opt.size ? parseSize(opt.size, 'size') : undefined;
   if (opt.template) {   // colours as "#rrggbb" text (a brief accepts it; JSON has no 0x…)
     const hex = (/** @type {string} */ k, /** @type {any} */ v) => ((k === 'tone' || k === 'color') && Number.isInteger(v) ? `#${v.toString(16).padStart(6, '0')}` : v);
-    console.log(JSON.stringify(P.planTemplate(size), hex, 2));
+    console.log(JSON.stringify(P.planTemplate(size, String(opt.kind ?? '')), hex, 2));
     return;
   }
   let plan, picture = null;
@@ -920,17 +930,21 @@ async function cmdPlan({ pos, opt }) {
   console.log(`light: key from ${k.azimuth} deg, elevation ${k.elevation}${k.behind ? ', behind the scene' : ''} · haze ${Math.round(plan.light.haze.from * 100)}-${Math.round(plan.light.haze.to * 100)} % · ${plan.light.lamps.length} lamp(s) · ${plan.light.mirrors.length} mirror(s) · ${plan.motion.length} thing(s) that would move`);
   for (const n of plan.notes || []) console.log(`note: ${n}`);
   for (const pr of problems) console.log(pr);
+  if (!problems.some((x) => x.startsWith('invalid: '))) for (const n of P.planNotes(plan)) console.log(n);
+  if (opt.cam !== undefined && !(opt.sheet || opt.blockout)) fail('plan: --cam moves the view of --blockout and --sheet; give one of them');
   if (opt.sheet || opt.blockout) {
-    let image = null;
+    let image = null, cam = null;
     if (problems.some((x) => /^(invalid|contradiction): |^missing: (size|planes|a play plane)/.test(x)) && !plan.planes.some((p) => p.depth === 0)) console.log('blockout: not rendered, the plan does not load (see the lines above)');
     else {
       if (opt.forms && opt.flat) fail('plan: give --forms or --flat, not both (flat is the default)');
-      const r = await P.renderBlockout(plan, { forms: !!opt.forms });
-      image = r.image;
+      const r = await P.renderBlockout(plan, { forms: !!opt.forms, cam: opt.cam !== undefined ? num(opt.cam, 'cam') : undefined });
+      image = r.image; cam = r.cam;
+      const [SW, SH] = r.blockout.size;
+      if (SW > plan.size[0] || SH > plan.size[1]) console.log(`blockout: one view of a ${SW}x${SH} scene, x ${cam[0]}–${cam[0] + plan.size[0]}${opt.cam !== undefined ? '' : ' (the first view; --cam <x> for another)'}`);
       for (const w of r.warnings.slice(0, 6)) console.log(`blockout: ${w}`);
       if (opt.blockout) { saveImage(opt.blockout, image); console.log(`wrote ${opt.blockout}`); }
     }
-    if (opt.sheet) { saveImage(opt.sheet, P.planSheet(plan, { picture, blockout: image })); console.log(`wrote ${opt.sheet}`); }
+    if (opt.sheet) { saveImage(opt.sheet, P.planSheet(plan, { picture, blockout: image, cam })); console.log(`wrote ${opt.sheet}`); }
   }
   if (opt.out) console.log(`wrote ${opt.out}`);
   else if (!opt.sheet && !opt.blockout) console.log(JSON.stringify(plan, null, 1));
@@ -938,9 +952,10 @@ async function cmdPlan({ pos, opt }) {
 
 async function cmdPlanCheck({ pos }) {
   if (!pos[0]) fail('plan-check: give a plan.json');
-  const { validatePlan } = await import('./lib/plan.mjs');
-  const problems = validatePlan(JSON.parse(fs.readFileSync(pos[0], 'utf8')));
+  const { validatePlan, planNotes } = await import('./lib/plan.mjs');
+  const plan = JSON.parse(fs.readFileSync(pos[0], 'utf8')), problems = validatePlan(plan);
   for (const p of problems) console.log(p);
+  if (!problems.some((x) => x.startsWith('invalid: '))) for (const n of planNotes(plan)) console.log(n);
   if (!problems.length) console.log('plan-check: nothing missing, nothing contradictory');
   else process.exitCode = 1;
 }

@@ -21,12 +21,21 @@ import { materialId } from './material.js';
 
 /**
  * occ byte of a FORM CASTER on the play plane: `brush({ occ: OCC_CAST })` (or a batch style's occ). Still a solid for
- * the key, the GI and the lamps (≥ 128), but one that KEEPS ITS OWN LIGHT: the key never shades it with its own body
- * and its cast shadow stops after env.sun.cast.casterDist px (passes/sun.js FORM CASTERS). For a mass with its own
- * normals over what it should shade — a hull, an envelope, a tank, a boulder; ground and ledges stay occ 255 (slabs).
+ * the key, the GI and the lamps (≥ 128), but one that KEEPS ITS OWN LIGHT: the key never shades it with its own body,
+ * and its cast shadow is as long as its own body runs along the light (× env.sun.cast.casterThrow) and stops after
+ * env.sun.cast.casterDist px (passes/sun.js FORM CASTERS). For a mass with its own normals over what it should shade
+ * — a hull, an envelope, a tank, a boulder, a prop; ground and ledges stay occ 255 (slabs).
  * The pass reads the band OCC_CAST ± 24, so a byte that went through an 8-bit round trip still counts.
  */
 export const OCC_CAST = 176;
+
+/**
+ * occ byte of a COVER: a form caster (it keeps its own light like OCC_CAST) that shades everything within
+ * env.sun.cast.casterDist px down-light of it however thin it is: an awning, a porch roof, a roof over an open side, a
+ * deck, a shelf. An OCC_CAST body as thin as these throws a shadow as thin as itself. Read as the upper part of the
+ * form-caster band (bytes over OCC_CAST + 8).
+ */
+export const OCC_COVER = 192;
 
 /**
  * @typedef {Object} BakedLayer

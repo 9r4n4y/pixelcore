@@ -21,20 +21,23 @@ export const BLACK = 0.045;
  * ref: false = references are not comparable for this metric (noise-sensitive on soft / generated images) -> the
  * generic band is used even with --ref. abs = absolute slack added to a reference-derived band.
  * generic / dark: generic bands for normal and --dark scenes ([lo, hi], null = open).
+ * subject: true = the metric follows the SUBJECT's key and hues (how dark the scene is, how many hue families it is
+ * built on), so its generic band is a guess: outside it the row is a NOTE, never a FAIL. Against a reference band
+ * (--ref) it is judged like every other row. The other metrics are style rules that hold for any subject.
  */
 export const METRICS = [
   { id: 'isolated', label: 'isolated single px (no equal 4-neighbour)', unit: '%', digits: 2, dir: 'hi', ref: false, abs: 0, generic: [null, 2.5], dark: [null, 2.5] },
   { id: 'flat', label: 'flat share (9x9 L range < 0.04, non-dark)', unit: '%', digits: 1, dir: 'hi', ref: true, abs: 2, generic: [null, 22], dark: [null, 22], calm: [null, 50] },
   { id: 'contrast', label: 'local contrast (median 9x9 L range)', unit: '', digits: 3, dir: 'lo', ref: true, abs: 0.01, generic: [0.11, null], dark: [0.06, null], calm: [0.05, null] },
   { id: 'largestFlat', label: 'largest single-colour region (non-dark)', unit: '%', digits: 2, dir: 'hi', ref: false, abs: 0, generic: [null, 2.5], dark: [null, 2.5] },
-  { id: 'planeDark', label: `value plane dark (L < ${DARK})`, unit: '%', digits: 1, dir: 'both', ref: true, abs: 2, generic: [null, 40], dark: [null, null] },
+  { id: 'planeDark', label: `value plane dark (L < ${DARK})`, unit: '%', digits: 1, dir: 'both', ref: true, abs: 2, generic: [null, 40], dark: [null, null], subject: true },
   { id: 'planeMid', label: `value plane mid (${DARK}..${LIGHT})`, unit: '%', digits: 1, dir: 'both', ref: true, abs: 2, generic: [null, null], dark: [null, null] },
   { id: 'planeLight', label: `value plane light (L >= ${LIGHT})`, unit: '%', digits: 1, dir: 'both', ref: true, abs: 2, generic: [null, null], dark: [null, null] },
-  { id: 'black', label: `true black (L < ${BLACK})`, unit: '%', digits: 2, dir: 'both', ref: true, abs: 0.5, generic: [null, null], dark: [5, 30] },
-  { id: 'hueEntropy', label: 'hue entropy (10 deg bins, bits)', unit: 'bits', digits: 2, dir: 'both', ref: true, abs: 0.1, generic: [2.1, null], dark: [1.5, null] },
+  { id: 'black', label: `true black (L < ${BLACK})`, unit: '%', digits: 2, dir: 'both', ref: true, abs: 0.5, generic: [null, null], dark: [5, 30], subject: true },
+  { id: 'hueEntropy', label: 'hue entropy (10 deg bins, bits)', unit: 'bits', digits: 2, dir: 'both', ref: true, abs: 0.1, generic: [1.5, null], dark: [1.5, null], subject: true },
   { id: 'dead8', label: 'dead 8x8 blocks (L range < 0.02, mean < 0.135)', unit: '%', digits: 1, dir: 'hi', ref: true, abs: 2, generic: [null, 15], dark: [null, 35], calm: [null, 30] },
   { id: 'frameVsScene', label: 'near frame minus scene lightness (median L)', unit: '', digits: 3, dir: 'hi', ref: true, abs: 0.02, signed: true, generic: [null, 0.02], dark: [null, 0.02] },
-  { id: 'hot', label: 'saturated-hot px (L > 0.75 and S > 0.5)', unit: '%', digits: 2, dir: 'hi', ref: true, abs: 0.1, generic: [null, 0.5], dark: [null, 1.0] },
+  { id: 'hot', label: 'saturated-hot px (L > 0.75 and S > 0.5)', unit: '%', digits: 2, dir: 'hi', ref: true, abs: 0.1, generic: [null, 0.5], dark: [null, 1.0], subject: true },
   { id: 'palette', label: 'palette size (distinct colours, native px)', unit: '', digits: 0, dir: 'hi', ref: false, abs: 0, generic: [null, 256], dark: [null, 256], calm: [null, 256] },
   { id: 'calmSteps', label: 'calm-area value steps (colours >= 2 % of flat px)', unit: '', digits: 0, dir: 'lo', ref: false, abs: 0, generic: [null, null], dark: [null, null], calm: [3, null] },
   { id: 'lumP50', label: 'luma p50', unit: '', digits: 3, dir: 'both', ref: true, abs: 0.03, generic: [null, null], dark: [null, null] },
@@ -50,9 +53,13 @@ const HELP = `look — style metrics for pixel-art frames, pass/fail against ref
                     the reference set's range widened by 15 % (+ a small absolute slack), on the side(s) where a
                     failure is possible. Several DIVERSE references make wide bands that pass almost anything: look
                     prints a note for metrics whose references disagree by more than 2x — judge against the closest one.
-                    Without --ref: generic pixel-style bands (below), --dark for dark-scene bands.
+                    Without --ref: generic pixel-style bands (below), --dark for dark-scene bands. A generic band of
+                    a SUBJECT metric (planeDark, black, hueEntropy, hot: how dark the scene is and how many hue families
+                    it is built on) is a guess about the subject: outside it the row is a NOTE and does not fail the run.
+                    The other rows are style rules that hold for any subject and FAIL.
   --depth <png>     depth capture for the frame (grey = 1 - z): the near frame = px with z < --near. Default:
-                    <name>_depth.png next to the frame if it exists, else the outer ring of the frame (8 %).
+                    <name>_depth.png next to the frame, or depth.png in its folder when the frame is a round's
+                    final.png (shots/rounds/rNN/final.png), else the outer ring of the frame (8 %).
   --near <z>        near-frame depth limit (default 0.2)
   --size <WxH>      analysis size (default: the frame's own size while its shorter side is <= 540 px, else reduced
                     to a shorter side of 360 px; any aspect). References are box-resized to the size of the frame
@@ -62,7 +69,8 @@ const HELP = `look — style metrics for pixel-art frames, pass/fail against ref
   --calm            bands for a frame with BIG CALM AREAS on purpose (open sky, water, a plain wall over half the frame):
                     flat share <= 50 %, local contrast >= 0.05, dead blocks <= 30 % — and the calm area must still hold
                     >= 3 value steps (calmSteps). Calm is not dead: give it 2-4 large steps with clean seams, soft large
-                    structure (streaks, caustics, far silhouettes), never one flat fill.
+                    structure (streaks, caustics, far silhouettes), never one flat fill. The largest single-colour
+                    region stays <= 2.5 % with --calm: a calm area is steps, not one fill.
                     --dark --calm together: a dark scene with big calm areas (each metric takes its calm band, else
                     its dark band).
                     Frames that are a whole-number upscale (a 3x export) are reduced to native px first, so every metric
@@ -73,11 +81,15 @@ const HELP = `look — style metrics for pixel-art frames, pass/fail against ref
                     dark frame from hiding dead areas elsewhere.
   --normal <png> --light <png> --albedo <png> --shadow <png> (--sun <png> --no-cookie)
                     the renderer's debug views of the frame (shot.mjs --view final,depth,normal,light,albedo,shadow; default:
-                    <name>_normal.png … next to the frame). With a depth capture look prints the LIGHT BY PLANE table: per
+                    <name>_normal.png … next to the frame, or normal.png … in the folder of a round's final.png, so
+                    look.mjs shots/rounds/rNN/final.png reads them all). With a depth capture look prints the LIGHT BY PLANE table: per
                     depth plane the % of px that carry a normal, the range of its light and of its albedo in stops, and
                     the % of the play plane in the key's cast shadow (the shadow view: the shadow term alone; the sun view
                     is shadow x the cloud cookie and is read only with --no-cookie), with hints (a flat plane takes one light value;
-                    light under 0.5 stops over an albedo of 1.5+ reads as painted shade). Hints, never a FAIL.
+                    light under 0.5 stops over an albedo of 1.5+ reads as painted shade; a plane whose px carry normals
+                    but whose light spans under 0.5 stops has a key too weak to model it; a plane behind the play plane
+                    under 8 % of the frame is a strip, not a plane; sky plus play plane over 85 % leaves no depth).
+                    Hints, never a FAIL. Px of an unlit material count as flat here.
                     With --ref also the VALUE STRUCTURE against the first reference: dark share (Oklab L < 0.2), L p5 and
                     edge density, OFF when outside the margin (round.mjs makes it the top lever).
   --json [file]     write all values and bands as JSON to the file; with no file the JSON is the ONLY stdout (pipeable)
@@ -94,6 +106,10 @@ Generic bands (normal / --dark / --calm):
 ${METRICS.map((m) => `  ${m.id.padEnd(13)} ${bandText(m.generic)} / ${bandText(m.dark)} / ${bandText(calmBand(m))}`).join('\n')}
 The palette is counted on the native-px frame before any analysis resize. It only applies to a palette-snapped
 capture (shot.mjs at --scale 1 or a whole-number scale); a video frame, JPEG or page screenshot has blended colours.
+
+Subject metrics (a NOTE outside a generic band): ${METRICS.filter((m) => /** @type {any} */ (m).subject).map((m) => m.id).join(', ')}.
+The last line names every metric outside its band: "look: FAIL — 2 of 9 banded metrics outside their band (isolated,
+largestFlat); 7 pass; 1 subject metric outside its generic band, not counted (hueEntropy) over 1 image(s) (generic bands, calm)".
 
 Checks are not the goal: matching the target is. A metric outside its band says where to look, not what to do.
 Exit codes: 0 all bands pass · 1 a metric failed · 2 bad arguments / unreadable image.
@@ -312,6 +328,39 @@ export const FLAT_LIGHT = { range: 0.9, share: 0.54 };
 const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 
 /**
+ * The light of every px, read from the renderer's `light` view (sRGB of light x 0.5: white is light 2, with a hatch of
+ * x 0.72 px above it, which is undone here).
+ * @param {{ W: number, N: number, d: Uint8Array | Uint8ClampedArray }} I the light view (prep(), or { W, N, d: data })
+ * @param {{ rgb?: boolean }} [o] rgb: also the light per channel
+ * @returns {{ lum: Float32Array, clipped: Uint8Array, rgb: Float32Array | null }} lum: linear luminance in light units
+ *   (1 = the albedo as painted, 2 = the top of the view) · clipped: 1 where the light is 2 or more (lum is then a
+ *   lower bound) · rgb: the same per channel, 3 per px (with o.rgb)
+ */
+export function lightValues(I, o = {}) {
+  const { W, N, d } = I, lum = new Float32Array(N), clipped = new Uint8Array(N), rgb = o.rgb ? new Float32Array(N * 3) : null;
+  for (let i = 0; i < N; i++) {
+    const p = i * 4;
+    let r = d[p], g = d[p + 1], b = d[p + 2];
+    const m = Math.max(r, g, b);
+    if (m === 255) clipped[i] = 1;
+    else if (m >= 183 && m <= 185) {
+      // a hatch px of a clipped pool: one of its row neighbours within 2 px is at full white
+      const x = i % W;
+      let near = false;
+      for (let k = -2; k <= 2 && !near; k++) {
+        if (!k || x + k < 0 || x + k >= W) continue;
+        const q = p + k * 4;
+        near = Math.max(d[q], d[q + 1], d[q + 2]) === 255;
+      }
+      if (near) { r = Math.min(255, Math.round(r / 0.72)); g = Math.min(255, Math.round(g / 0.72)); b = Math.min(255, Math.round(b / 0.72)); clipped[i] = 1; }
+    }
+    lum[i] = 2 * (0.2126 * LIN[r] + 0.7152 * LIN[g] + 0.0722 * LIN[b]);
+    if (rgb) { rgb[i * 3] = 2 * LIN[r]; rgb[i * 3 + 1] = 2 * LIN[g]; rgb[i * 3 + 2] = 2 * LIN[b]; }
+  }
+  return { lum, clipped, rgb };
+}
+
+/**
  * How much the LIGHT varies over the play band, read from the renderer's `light` view (sRGB of light x 0.5: white is
  * light 2, with a hatch of x 0.72 px above it, which is undone here). Linear luminance of every play-band px, then
  *   range = log2(p90 / p10) in stops      share = p10 / p90, the floor (ambient) as a share of the key.
@@ -325,27 +374,13 @@ const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; re
  *   lower bound). range and share are NaN when under 1 % of the frame is in the band or the view is black.
  */
 export function lightStats(I, o = {}) {
-  const { W, N, d } = I, z = o.z && o.z.length === N ? o.z : null, z0 = o.zMin ?? 0.25, z1 = o.zMax ?? 0.58;
-  const lum = new Float32Array(N);
+  const { N } = I, z = o.z && o.z.length === N ? o.z : null, z0 = o.zMin ?? 0.25, z1 = o.zMax ?? 0.58;
+  const V = lightValues(I), lum = new Float32Array(N);
   let n = 0, clipped = 0;
   for (let i = 0; i < N; i++) {
     if (z && !(z[i] >= z0 && z[i] <= z1)) continue;
-    const p = i * 4;
-    let r = d[p], g = d[p + 1], b = d[p + 2];
-    const m = Math.max(r, g, b);
-    if (m === 255) clipped++;
-    else if (m >= 183 && m <= 185) {
-      // a hatch px of a clipped pool: one of its row neighbours within 2 px is at full white
-      const x = i % W;
-      let near = false;
-      for (let k = -2; k <= 2 && !near; k++) {
-        if (!k || x + k < 0 || x + k >= W) continue;
-        const q = p + k * 4;
-        near = Math.max(d[q], d[q + 1], d[q + 2]) === 255;
-      }
-      if (near) { r = Math.min(255, Math.round(r / 0.72)); g = Math.min(255, Math.round(g / 0.72)); b = Math.min(255, Math.round(b / 0.72)); clipped++; }
-    }
-    lum[n++] = 2 * (0.2126 * LIN[r] + 0.7152 * LIN[g] + 0.0722 * LIN[b]);
+    clipped += V.clipped[i];
+    lum[n++] = V.lum[i];
   }
   const eps = 2 * LIN[1];
   if (n < Math.max(16, N * 0.01)) return { range: NaN, share: NaN, p10: NaN, p90: NaN, n, clipped: 0 };
@@ -513,11 +548,11 @@ export function bandMap(z, bands) {
   return out;
 }
 
-/** p10 and p90 of the linear luminance of the px of one band, as a range in stops (NaN under 64 px or on black). */
-function stopsOf(/** @type {Uint8Array} */ d, /** @type {ArrayLike<number>} */ band, /** @type {number} */ k, /** @type {number} */ gain) {
+/** p10 and p90 of the linear luminance of the px of one band (those of `skip` left out), as a range in stops (NaN under 64 px or on black). */
+function stopsOf(/** @type {Uint8Array} */ d, /** @type {ArrayLike<number>} */ band, /** @type {number} */ k, /** @type {number} */ gain, /** @type {ArrayLike<number> | null} */ skip = null) {
   const N = band.length, v = new Float32Array(N);
   let n = 0;
-  for (let i = 0, p = 0; i < N; i++, p += 4) if (band[i] === k) v[n++] = gain * (0.2126 * LIN[d[p]] + 0.7152 * LIN[d[p + 1]] + 0.0722 * LIN[d[p + 2]]);
+  for (let i = 0, p = 0; i < N; i++, p += 4) if (band[i] === k && !(skip && skip[i])) v[n++] = gain * (0.2126 * LIN[d[p]] + 0.7152 * LIN[d[p + 1]] + 0.0722 * LIN[d[p + 2]]);
   if (n < 64) return { range: NaN, p10: NaN, p90: NaN };
   const a = v.subarray(0, n).sort(), p10 = a[Math.floor(0.1 * n)], p90 = a[Math.min(n - 1, Math.floor(0.9 * n))], eps = LIN[1];
   return { range: p90 > eps ? Math.log2(p90 / Math.max(p10, eps)) : NaN, p10, p90 };
@@ -532,8 +567,53 @@ function stopsOf(/** @type {Uint8Array} */ d, /** @type {ArrayLike<number>} */ b
  * `shadow` % of it sits in the key's shadow (the `shadow` view: the sun pass's shadow term alone. The `sun` view is
  * shadow × the cloud cookie: with a cookie on, as the daylight preset sets it, it reads tens of % "in shadow" with no
  * caster at all, so it is used only when the cookie is known to be off; else the row says "not measured").
+ * A plane whose px DO carry normals and whose light still spans under `lightStops` has a key too weak to model it.
+ * Shares of the frame: a plane behind the play plane that shows under `sliver` % is a strip, not a plane; the sky
+ * and the play plane together hold `pair` % at most; a near plane holds `nearLo` to `nearHi` %.
  */
-export const PLANE_LIGHT = Object.freeze({ minShare: 5, normals: 50, normalsPlay: 25, lightStops: 0.5, albedoStops: 1.5, shadow: 0.5, normalTol: 6 });
+export const PLANE_LIGHT = Object.freeze({ minShare: 5, normals: 50, normalsPlay: 25, lightStops: 0.5, albedoStops: 1.5, shadow: 0.5, normalTol: 6,
+  sliver: 8, pair: 85, nearLo: 10, nearHi: 20 });
+
+/** the colour the `material` view gives an id (gfx/shaders/lut.glsl.js): 0 a dark grey, every other id its own flat hue */
+const MATERIAL_HUES = Array.from({ length: 32 }, (_, id) => (id ? [0, 0.33, 0.67].map((o) => Math.round(255 * (0.55 + 0.45 * Math.cos(6.2831853 * (id * 0.381966 + o))))) : [31, 31, 31]));
+
+/**
+ * The material id of every px, read from the renderer's `material` view (gfx/material.js ids 0..31; 0 = plain shading
+ * and px nothing was drawn on).
+ * @param {{ width: number, height: number, data: Uint8Array | Uint8ClampedArray }} img the `material` view
+ * @returns {Uint8Array}
+ */
+export function materialIds(img) {
+  const N = img.width * img.height, d = img.data, out = new Uint8Array(N);
+  /** @type {Map<number, number>} */ const seen = new Map();
+  for (let i = 0, p = 0; i < N; i++, p += 4) {
+    const key = (d[p] << 16) | (d[p + 1] << 8) | d[p + 2];
+    let id = seen.get(key);
+    if (id === undefined) {
+      let best = 1e9;
+      id = 0;
+      if (key) for (let k = 0; k < 32; k++) { const c = MATERIAL_HUES[k], e = Math.abs(c[0] - d[p]) + Math.abs(c[1] - d[p + 1]) + Math.abs(c[2] - d[p + 2]); if (e < best) { best = e; id = k; } }
+      seen.set(key, id);
+    }
+    out[i] = id;
+  }
+  return out;
+}
+
+/**
+ * 1 per px whose material is unlit (its albedo is the final tone: no key, fill or lamp reaches it), from the
+ * `material` view and the ids of the page's unlit materials (gfx/material.js materialProps(id).unlit).
+ * @param {{ width: number, height: number, data: Uint8Array | Uint8ClampedArray } | null | undefined} material
+ * @param {ArrayLike<number> | null | undefined} ids @returns {Uint8Array | null} null without both
+ */
+export function unlitMask(material, ids) {
+  if (!material || !ids || !ids.length) return null;
+  const is = new Uint8Array(32);
+  for (let k = 0; k < ids.length; k++) if (ids[k] > 0 && ids[k] < 32) is[ids[k]] = 1;
+  const m = materialIds(material);
+  for (let i = 0; i < m.length; i++) m[i] = is[m[i]];
+  return m;
+}
 
 /**
  * The light checks per depth plane, from the renderer's debug views (all optional but `band`):
@@ -543,17 +623,24 @@ export const PLANE_LIGHT = Object.freeze({ minShare: 5, normals: 50, normalsPlay
  *   shadow    % of the plane in the key's shadow (play plane and near frame only): from the `shadow` view (the
  *             shadow term alone, 1 = lit); from the `sun` view only when `cookie` is false or 0 (the env has no cloud
  *             cookie: stats.key.cookie); NaN = not measured (only a `sun` view, and a cookie on or unknown)
+ * Px of an UNLIT material are left out of all four when they are known: the key never touches them, so a form on them
+ * changes the number and not one px of the picture. `unlit` says which they are: a mask (1 per unlit px, the size of
+ * `band`), or the ids of the page's unlit materials together with the `material` view.
  * @param {{ band: ArrayLike<number>, bands: { name: string, sky?: boolean }[], normal?: { data: Uint8Array } | null,
  *   light?: { data: Uint8Array } | null, albedo?: { data: Uint8Array } | null, sun?: { data: Uint8Array } | null,
- *   shadow?: { data: Uint8Array } | null, cookie?: boolean | number | null }} v
+ *   shadow?: { data: Uint8Array } | null, cookie?: boolean | number | null,
+ *   material?: { width: number, height: number, data: Uint8Array } | null, unlit?: ArrayLike<number> | null }} v
  *   images at the size of `band`
- * @returns {{ name: string, px: number, share: number, sky: boolean, normals: number, light: number, albedo: number, shadow: number, shadowFrom: '' | 'shadow' | 'sun' }[]}
- *   one row per band that holds px (share = % of the frame); NaN = not measured
+ * @returns {{ name: string, px: number, share: number, sky: boolean, normals: number, light: number, albedo: number, shadow: number, shadowFrom: '' | 'shadow' | 'sun', unlit: number, judged: number }[]}
+ *   one row per band that holds px (share = % of the frame); NaN = not measured · unlit: % of the plane's px that are
+ *   unlit and were left out (NaN = not known: they are counted) · judged: % of the frame the measures were taken over
  */
 export function planeChecks(v) {
   const N = v.band.length, tol = PLANE_LIGHT.normalTol;
+  const skip = v.unlit && v.unlit.length === N && !(v.material && Array.isArray(v.unlit)) ? v.unlit : unlitMask(v.material, v.unlit);
+  const known = !!skip || (!!v.material && !!v.unlit);
   return v.bands.map((b, k) => {
-    let px = 0, nf = 0, sh = 0;
+    let px = 0, lit = 0, nf = 0, sh = 0;
     const nd = v.normal ? v.normal.data : null;
     // the shadow term alone when there is one; the sun view (shadow × cookie) only with the cookie known to be off
     const from = v.shadow ? 'shadow' : v.sun && (v.cookie === false || v.cookie === 0) ? 'sun' : '';
@@ -561,16 +648,19 @@ export function planeChecks(v) {
     for (let i = 0, p = 0; i < N; i++, p += 4) {
       if (v.band[i] !== k) continue;
       px++;
+      if (skip && skip[i]) continue;
+      lit++;
       if (nd && (Math.abs(nd[p] - 128) > tol || Math.abs(nd[p + 1] - 128) > tol)) nf++;
       if (sd && sd[p] < 230) sh++;
     }
     const near = b.name === 'play' || b.name === 'fore';
     return {
       name: b.name, px, share: (100 * px) / Math.max(1, N), sky: !!b.sky,
-      normals: nd && px ? (100 * nf) / px : NaN,
-      light: v.light && px ? stopsOf(v.light.data, v.band, k, 2).range : NaN,
-      albedo: v.albedo && px ? stopsOf(v.albedo.data, v.band, k, 1).range : NaN,
-      shadow: sd && px && near ? (100 * sh) / px : NaN, shadowFrom: /** @type {'' | 'shadow' | 'sun'} */ (sd && near ? from : ''),
+      normals: nd && lit ? (100 * nf) / lit : NaN,
+      light: v.light && lit ? stopsOf(v.light.data, v.band, k, 2, skip).range : NaN,
+      albedo: v.albedo && lit ? stopsOf(v.albedo.data, v.band, k, 1, skip).range : NaN,
+      shadow: sd && lit && near ? (100 * sh) / lit : NaN, shadowFrom: /** @type {'' | 'shadow' | 'sun'} */ (sd && near ? from : ''),
+      unlit: known && px ? (100 * (px - lit)) / px : NaN, judged: (100 * lit) / Math.max(1, N),
     };
   }).filter((r) => r.px > 0);
 }
@@ -578,22 +668,49 @@ export function planeChecks(v) {
 /**
  * What the plane checks point at: flat planes (no normals), shade that looks painted into the albedo, no cast shadow
  * on the play plane. Hints, not verdicts: a far silhouette may be flat on purpose, a lamp-lit room has no sun shadow.
- * @param {ReturnType<typeof planeChecks>} rows @param {{ daylight?: boolean }} [o] daylight: judge the cast shadow
- * @returns {{ id: 'normals' | 'painted' | 'shadow', plane: string, gap: number, text: string }[]} gap > 0, in margins
+ * A plane is judged on its lit px: with under PLANE_LIGHT.minShare % of the frame left after its unlit px are taken
+ * out, it is not judged. Where the rows do not know the unlit px (unlit: NaN) they are counted as flat, and a caller
+ * says so beside a `normals` hint.
+ * With `more` also: `weak`, a plane behind the play plane whose px carry normals while its light spans under
+ * PLANE_LIGHT.lightStops (the key is too weak to model it); `sliver`, a plane behind the play plane that shows under
+ * PLANE_LIGHT.sliver % of the frame, said BEFORE the small-plane skip (a strip is exempt from every other check, so
+ * it is named); `depth`, the sky and the play plane holding over PLANE_LIGHT.pair % between them.
+ * @param {ReturnType<typeof planeChecks>} rows @param {{ daylight?: boolean, more?: boolean }} [o] daylight: judge the
+ *   cast shadow · more: the weak, sliver and depth hints too (a caller that maps ids to its own words opts in)
+ * @returns {{ id: 'normals' | 'painted' | 'shadow' | 'weak' | 'sliver' | 'depth', plane: string, gap: number, text: string }[]} gap > 0, in margins
  */
 export function planeHints(rows, o = {}) {
-  /** @type {{ id: 'normals' | 'painted' | 'shadow', plane: string, gap: number, text: string }[]} */ const out = [];
+  /** @type {{ id: 'normals' | 'painted' | 'shadow' | 'weak' | 'sliver' | 'depth', plane: string, gap: number, text: string }[]} */ const out = [];
   const P = PLANE_LIGHT;
+  if (o.more) {
+    const sky = rows.filter((r) => r.sky).reduce((a, r) => a + r.share, 0), play = rows.filter((r) => r.name === 'play').reduce((a, r) => a + r.share, 0);
+    if (play > 0 && sky + play > P.pair) {
+      out.push({ id: 'depth', plane: 'play', gap: (sky + play - P.pair) / (100 - P.pair),
+        text: `sky ${sky.toFixed(1)} % + play ${play.toFixed(1)} % = ${(sky + play).toFixed(1)} % of the frame (over ${P.pair} %): the planes between and in front hold too little to read as depth. Lower the play plane's top or the horizon, raise the planes behind it, or add a near plane` });
+    }
+  }
   for (const r of rows) {
-    if (r.sky || r.share < P.minShare) continue;
+    if (r.sky) continue;
+    const behind = r.name !== 'play' && r.name !== 'fore';
+    if (o.more && behind && r.share < P.sliver) {
+      out.push({ id: 'sliver', plane: r.name, gap: (P.sliver - r.share) / P.sliver,
+        text: `${r.name}: ${r.share.toFixed(1)} % of the frame (under ${P.sliver} %): a strip, not a plane${r.share < P.minShare ? ', and too small for the other plane checks' : ''}. Raise its silhouette, lower what stands in front of it, or drop the plane` });
+    }
+    const judged = Number.isFinite(r.judged) ? r.judged : r.share;
+    if (judged < P.minShare) continue;
     const lim = r.name === 'play' ? P.normalsPlay : P.normals, flat = Number.isFinite(r.normals) && r.normals < lim;
+    const left = r.unlit > 0 ? ` (${r.unlit.toFixed(0)} % of the plane is unlit: not counted)` : '';
     if (flat && r.name !== 'fore') {
       out.push({ id: 'normals', plane: r.name, gap: (lim - r.normals) / lim,
-        text: `${r.name}: ${r.normals.toFixed(0)} % of its px carry a normal (under ${lim} %)${Number.isFinite(r.light) ? `, its light spans ${r.light.toFixed(1)} stops` : ''}: the flat parts take one light value` });
+        text: `${r.name}: ${r.normals.toFixed(0)} % of its px carry a normal (under ${lim} %)${left}${Number.isFinite(r.light) ? `, its light spans ${r.light.toFixed(1)} stops` : ''}: the flat parts take one light value` });
     }
     if (Number.isFinite(r.light) && Number.isFinite(r.albedo) && r.light < P.lightStops && r.albedo >= P.albedoStops && (flat || !Number.isFinite(r.normals))) {
       out.push({ id: 'painted', plane: r.name, gap: (r.albedo - P.albedoStops) / P.albedoStops + 0.5,
         text: `${r.name}: its light spans ${r.light.toFixed(1)} stops but its albedo ${r.albedo.toFixed(1)}: the shade looks painted in (darkened albedo, not light)` });
+    }
+    if (o.more && behind && !flat && Number.isFinite(r.normals) && Number.isFinite(r.light) && r.light < P.lightStops) {
+      out.push({ id: 'weak', plane: r.name, gap: (P.lightStops - r.light) / P.lightStops,
+        text: `${r.name}: ${r.normals.toFixed(0)} % of its px carry a normal${left} but its light spans ${r.light.toFixed(2)} stops (under ${P.lightStops}): the key is too weak to model this plane. A stronger key, or less fill (ambient) on this plane, until its light view shows a lit and a shade side` });
     }
     if (o.daylight && r.name === 'play' && Number.isFinite(r.shadow) && r.shadow < P.shadow) {
       out.push({ id: 'shadow', plane: r.name, gap: 1, text: `play: ${r.shadow.toFixed(1)} % of it lies in the key's cast shadow (${r.shadowFrom || 'shadow'} view): nothing casts` });
@@ -697,6 +814,19 @@ export function judge(v, b) {
 /** @param {number} v @param {number} d */
 const fmt = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : '-');
 
+/**
+ * The closing line of a run, read one way only: how many banded metrics are outside their band and which, how many
+ * pass, the subject metrics noted, and the band set that judged them ("generic bands, calm").
+ * @param {{ failed: number, total: number, failedIds: string[], noted: number, notedIds: string[], images: number, refs: number, mode: string }} r
+ *   total: rows judged PASS or FAIL · mode: 'generic' | 'dark' | 'calm' | 'dark-calm'
+ */
+export function summaryLine(r) {
+  const what = r.failed ? `${r.failed} of ${r.total} banded metrics outside their band (${r.failedIds.join(', ')}); ${r.total - r.failed} pass` : `${r.total} of ${r.total} banded metrics inside their band`;
+  const notes = r.noted ? `; ${r.noted} subject metric${r.noted > 1 ? 's' : ''} outside ${r.noted > 1 ? 'their' : 'its'} generic band, not counted (${r.notedIds.join(', ')})` : '';
+  const bands = r.refs ? `bands from ${r.refs} reference(s) +/-15 %${r.mode !== 'generic' ? `; ${r.mode.replace('-', ' and ')} bands for the rest` : ''}` : `generic bands${r.mode !== 'generic' ? `, ${r.mode.replace('-', ' and ')}` : ''}`;
+  return `look: ${r.failed ? 'FAIL' : 'PASS'} — ${what}${notes} over ${r.images} image(s) (${bands})`;
+}
+
 async function main() {
   const { pos, opt } = parseArgs(process.argv.slice(2), { bools: ['dark', 'calm', 'fail', 'no-cookie'], multi: ['ref', 'depth', 'frame', 'normal', 'light', 'albedo', 'sun', 'shadow'], optional: ['json'], known: ['near', 'size', 'maps'] });
   if (opt.help) { console.log(HELP); return 0; }
@@ -721,12 +851,20 @@ async function main() {
   const refImgs = opt.ref.map((f) => ({ file: f, img: loadNative(f).img }));
   const results = [];
   let failed = 0;
+  /** @type {Set<string>} */ const failedIds = new Set(), notedIds = new Set();
   for (let k = 0; k < pos.length; k++) {
     const file = pos[k];
     const { img, k: px } = loadNative(file);
     const size = analysisSize(img, forced);
-    let dfile = opt.depth[k];
-    if (!dfile) { const e = path.extname(file); const guess = file.slice(0, file.length - e.length) + '_depth.png'; if (fs.existsSync(guess) && guess !== file) dfile = guess; }
+    // a view of the frame, where it was not given: <name>_<view>.png beside it, or <view>.png in its folder when the
+    // frame is that folder's final.png (the folder of a round: shots/rounds/rNN)
+    const beside = (/** @type {string} */ v) => {
+      const e = path.extname(file), stem = file.slice(0, file.length - e.length), own = `${stem}_${v}.png`;
+      if (fs.existsSync(own) && own !== file) return own;
+      const inDir = path.join(path.dirname(file), `${v}.png`);
+      return path.basename(stem) === 'final' && fs.existsSync(inDir) ? inDir : '';
+    };
+    const dfile = opt.depth[k] || beside('depth') || undefined;
     const z = dfile ? depthZ(fit(loadNative(dfile).img, size)) : null;
     if (frameNear && !z) throw new UsageError(`--frame near needs a depth capture for ${file} (shot.mjs --view final,depth, or --depth)`);
     const sx = size[0] / img.width, sy = size[1] / img.height;
@@ -746,9 +884,12 @@ async function main() {
       const band = refStats.length && m.ref && bandsRef[m.id] ? bandsRef[m.id] : mode === 'calm' ? calmBand(m) : mode === 'dark' ? m.dark
         : mode === 'dark-calm' ? (/** @type {any} */ (m).calm ?? m.dark) : m.generic;
       const src = refStats.length && m.ref && bandsRef[m.id] ? 'refs' : mode === 'generic' ? 'generic' : `generic-${mode}`;
-      const status = judge(stats[m.id], /** @type {any} */ (band));
-      if (status === 'FAIL') failed++;
-      return { id: m.id, label: m.label, value: stats[m.id], band, src, status, refs: refStats.map((r) => r[m.id]) };
+      // a subject metric outside a GENERIC band is a note: the band is a guess about the subject
+      const kind = /** @type {any} */ (m).subject ? 'subject' : 'style', judged = judge(stats[m.id], /** @type {any} */ (band));
+      const status = judged === 'FAIL' && kind === 'subject' && src !== 'refs' ? 'NOTE' : judged;
+      if (status === 'FAIL') { failed++; failedIds.add(m.id); }
+      if (status === 'NOTE') notedIds.add(m.id);
+      return { id: m.id, label: m.label, value: stats[m.id], band, src, kind, status, refs: refStats.map((r) => r[m.id]) };
     });
     results.push({ file, size, pixelScale: px, depth: dfile || null, nearSource: stats.nearSource, rows });
     if (opt.maps) {
@@ -765,7 +906,7 @@ async function main() {
       const m = /** @type {any} */ (METRICS.find((x) => x.id === r.id));
       const b = r.band ? bandText(r.band.map((v) => (v === null ? null : +v.toFixed(m.digits)))) : 'info';
       const rv = refStats.length ? (r.refs.map((v) => fmt(v, m.digits)).join(',').slice(0, 17).padEnd(18)) : '';
-      say(`  ${r.label.padEnd(46)} ${fmt(r.value, m.digits).padStart(9)}  ${b.padEnd(16)} ${rv}${r.status}${r.src === 'refs' ? '' : r.status === 'PASS' || r.status === 'FAIL' ? ` (${r.src})` : ''}`);
+      say(`  ${r.label.padEnd(46)} ${fmt(r.value, m.digits).padStart(9)}  ${b.padEnd(16)} ${rv}${r.status}${r.src === 'refs' ? '' : r.status === 'NOTE' ? ` (${r.src}; a subject metric: not counted)` : r.status === 'PASS' || r.status === 'FAIL' ? ` (${r.src})` : ''}`);
       const toNative = (/** @type {any} */ bx) => `${Math.round(bx.x / sx)},${Math.round(bx.y / sy)} ${Math.round(bx.w / sx)}x${Math.round(bx.h / sy)} #${bx.color.toString(16).padStart(6, '0')}`;
       if (r.id === 'largestFlat' && stats.largestBox) say(`    where: box ${toNative(stats.largestBox)} (native px; --maps draws it)`);
       if (r.id === 'largestFlat' && stats.largestNet) say(`    note: a net of thin lines (${stats.largestNet.share.toFixed(1)} % of the frame, box ${toNative(stats.largestNet)}: mortar, grout, lattice) is not counted as a flat region`);
@@ -773,19 +914,19 @@ async function main() {
     }
     // light by plane (hints) and the value structure against the first reference (info: neither changes the exit code)
     const viewOf = (/** @type {string} */ v) => {
-      let f = opt[v][k];
-      if (!f) { const e = path.extname(file), guess = `${file.slice(0, file.length - e.length)}_${v}.png`; if (fs.existsSync(guess)) f = guess; }
+      const f = opt[v][k] || beside(v);
       return f ? fit(loadNative(f).img, size) : null;
     };
     const views = { normal: viewOf('normal'), light: viewOf('light'), albedo: viewOf('albedo'), sun: viewOf('sun'), shadow: viewOf('shadow'), cookie: opt['no-cookie'] ? false : null };
     /** @type {any} */ const extra = {};
     if (z && (views.normal || views.light || views.albedo || views.sun || views.shadow)) {
       const bands = bandsFromDepth(z), planes = planeChecks({ band: bandMap(z, bands), bands, ...views });
-      const hints = planeHints(planes, { daylight: stats.planeLight > 35 });
+      const hints = planeHints(planes, { daylight: stats.planeLight > 35, more: true });
       extra.planes = planes; extra.planeHints = hints;
       say('  light by plane     px %   normals %   light stops   albedo stops   in cast shadow %');
       for (const r of planes) say(`    ${r.name.padEnd(8)} ${fmt(r.share, 1).padStart(10)} ${(r.sky ? 'sky' : fmt(r.normals, 0)).padStart(11)} ${fmt(r.light, 2).padStart(13)} ${fmt(r.albedo, 2).padStart(14)} ${fmt(r.shadow, 1).padStart(18)}`);
       for (const h of hints) say(`    hint: ${h.text}`);
+      if (hints.some((h) => h.id === 'normals')) say('    (px of an unlit material count as flat in the normals column: a part that is unlit on purpose needs no form)');
       if (views.sun && !views.shadow && views.cookie !== false) say("    cast shadow not measured: the sun view is shadow x the cloud cookie. Pass --shadow <png> (shot.mjs --view shadow), or --no-cookie when the env has none.");
     }
     if (refImgs.length) {
@@ -796,7 +937,8 @@ async function main() {
     Object.assign(results[results.length - 1], extra);
   }
   const total = results.reduce((s, r) => s + r.rows.filter((x) => x.status === 'PASS' || x.status === 'FAIL').length, 0);
-  say(`\nlook: ${failed ? 'FAIL' : 'PASS'} ${total - failed}/${total} banded metrics pass over ${results.length} image(s)${refImgs.length ? ` (bands from ${refImgs.length} reference(s) +/-15 %)` : ' (generic bands)'}`);
+  const noted = results.reduce((s, r) => s + r.rows.filter((x) => x.status === 'NOTE').length, 0);
+  say(`\n${summaryLine({ failed, total, failedIds: [...failedIds], noted, notedIds: [...notedIds], images: results.length, refs: refImgs.length, mode })}`);
   if (opt.json) {
     const json = JSON.stringify({ refs: refImgs.map((r) => r.file), results }, null, 2);
     if (opt.json === true) console.log(json); else { fs.mkdirSync(path.dirname(path.resolve(opt.json)), { recursive: true }); fs.writeFileSync(opt.json, json); }

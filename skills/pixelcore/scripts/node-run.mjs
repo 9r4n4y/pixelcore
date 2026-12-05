@@ -21,10 +21,14 @@ const HELP = `node-run — run a page's main module in Node (no browser, no GPU)
   --trace <n>       with --ticks: print one line of state every n ticks (one run, not one bake per probe):
                     tick, then the fields --fields names (default: every number and boolean of inspect())
   --fields <a,b>    the inspect() fields --trace prints ("x,y,vx,grounded,picked")
+  --hold <a,b>      hold these input actions for the whole run ("right", "left,jump"): a game with nobody at the keys
+                    but one direction held. With --trace it shows where the hero stops: a stop that is not the level's
+                    end is a kerb, a wall or a pit the player must be told about
   --until <expr>    with --ticks: stop at the first tick where the JS expression is true; \`s\` is __px.state(),
                     e.g. --until "s.picked >= 3" or --until "s.x > 4000" (prints the tick it happened)
   --timeout <s>     a run that is still busy after s seconds is paused and its stack printed (default 20)
-  --json <file>     write { bake, enterMs, ticks, tickMs, state } to a file
+  --json <file>     write { bake, enterMs, ticks, tickMs, state, trace } to a file (trace: the --trace rows as
+                    [{ tick, ...fields }])
 
 What runs: createApp sees globalThis.__PX_NODE_RUN__ and uses a null renderer (engine/app/headless.js), so scene.enter
 bakes, scene.update simulates, render / drawUi are called and draw nothing. The real-time loop is not started (no
@@ -107,7 +111,7 @@ post('Debugger.enable').then(() => {
 }
 
 async function main() {
-  const { pos, opt } = parseArgs(process.argv.slice(2), { bools: ['state'], known: ['params', 'extra', 'ticks', 'timeout', 'json', 'trace', 'fields', 'until'] });
+  const { pos, opt } = parseArgs(process.argv.slice(2), { bools: ['state'], known: ['params', 'extra', 'ticks', 'timeout', 'json', 'trace', 'fields', 'until', 'hold'] });
   if (opt.help) { console.log(HELP); return 0; }
   const file = pos[0];
   if (!file) throw new UsageError('missing <main.js>');
@@ -145,6 +149,15 @@ async function main() {
     out.bake = px.bake(); out.enterMs = px.app.enterMs;
     console.log(`node-run: ${file} loaded in ${out.loadMs} ms; scene "${px.app.sceneName}" entered in ${(px.app.enterMs || 0).toFixed(1)} ms` +
       (out.bake && out.bake.stages.length ? `, bake ${out.bake.totalMs} ms` : ' (per-stage times: app.setLayers(baked) with the whole bake result)'));
+    if (opt.hold) {
+      const script = px.input;
+      if (!script || typeof script.hold !== 'function') throw new UsageError('--hold: the page has no input to hold (createApp with input: { preset })');
+      const have = /** @type {string[]} */ ((px.app.input && px.app.input.actions) || []);
+      for (const a of String(opt.hold).split(',').map((x) => x.trim()).filter(Boolean)) {
+        if (have.length && !have.includes(a)) throw new UsageError(`--hold: the page has no action "${a}" (its actions: ${have.join(' ')})`);
+        script.hold(a);
+      }
+    }
     const every = opt.trace !== undefined ? Math.max(1, Math.round(num(opt.trace, 'trace'))) : 0;
     const fields = opt.fields ? String(opt.fields).split(',').map((f) => f.trim()).filter(Boolean) : null;
     /** @type {((s: any) => boolean) | null} */
@@ -161,7 +174,7 @@ async function main() {
         const n = every ? Math.min(every, ticks - done) : 1;
         px.step(n); done += n;
         const st = px.state();
-        if (every && done % every === 0) console.log(`tick ${String(done).padStart(6)}  ${row(st)}`);
+        if (every && done % every === 0) { console.log(`tick ${String(done).padStart(6)}  ${row(st)}`); (out.trace ??= []).push({ tick: done, ...Object.fromEntries((fields ?? Object.keys(st).filter((k) => (typeof st[k] === 'number' || typeof st[k] === 'boolean') && k !== 'sceneTick')).map((k) => [k, st[k]])) }); }
         if (until && until(st)) { console.log(`node-run: --until true at tick ${done} (${(done / 60).toFixed(2)} s): ${row(st)}`); out.until = done; break; }
       }
       if (until && out.until === undefined) console.log(`node-run: --until never true in ${ticks} ticks`);

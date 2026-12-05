@@ -732,6 +732,11 @@ export const PLATFORMER_FEEL = Object.freeze({
   /** Collision box. 1×2 tiles so the body fits 1-tile gaps; the drawn figure can be a few px taller. */
   BODY_W: 8,
   BODY_H: 16,
+  /** px the body keeps from a CLOSED end of the world (the grid's outer side wall; not where a side exit is open): the
+   *  root rests BODY_W / 2 + this from the world's end, so a figure drawn up to BODY_W + 2 × this wide is never cut
+   *  by the frame when the camera rests on that end. A wider figure: raise it, or createTilemap(grid, { inset }).
+   *  0 = the body goes up to the wall. */
+  END_MARGIN: 4,
   /** Top run speed (15 tiles/s; a 640 px screen in 5.3 s). */
   RUN_MAX: 120,
   /** Ground acceleration toward the held direction: full speed in 6 ticks. */
@@ -814,7 +819,7 @@ export const PLATFORMER_FEEL = Object.freeze({
 });
 
 /** the PLATFORMER_FEEL entries that are px, px/s or px/s² (scaleFeel multiplies these; times, ratios, angles and switches stay) */
-export const FEEL_LENGTHS = Object.freeze(['BODY_W', 'BODY_H', 'RUN_MAX', 'RUN_ACCEL', 'RUN_DECEL', 'RUN_TURN', 'RUN_REDUCE', 'GRAVITY',
+export const FEEL_LENGTHS = Object.freeze(['BODY_W', 'BODY_H', 'END_MARGIN', 'RUN_MAX', 'RUN_ACCEL', 'RUN_DECEL', 'RUN_TURN', 'RUN_REDUCE', 'GRAVITY',
   'HALF_GRAV_THRESHOLD', 'MAX_FALL', 'FAST_FALL_MAX', 'JUMP_SPEED', 'CORNER_CORRECTION', 'LEDGE_POP', 'LADDER_UP', 'LADDER_DOWN', 'LADDER_SNAP',
   'HARD_LANDING_PX', 'SLIDE_ACCEL', 'SLIDE_MAX', 'WALL_SLIDE_MAX', 'WALL_JUMP_X', 'WALL_JUMP_Y', 'WALL_REACH', 'SWIM_DEPTH', 'SWIM_RUN_MAX',
   'SWIM_ACCEL', 'SWIM_RISE', 'SWIM_SINK', 'SWIM_STROKE', 'SWIM_JUMP']);

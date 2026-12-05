@@ -6,7 +6,7 @@
 //   globalThis.__PX_NODE_RUN__ = true   // or: createApp() picks it by itself when no renderer / canvas can exist
 //
 // Known members behave (begin/end keep camera and time, stats is an object, lightPending is false, capture returns
-// null); any other member or chained call (r.batch.style(S).capsule(...), r.fx.veil(...), r.ui.rect(...)) is a no-op
+// null, environment and frameLights() answer as the real renderer's do); any other member or chained call (r.batch.style(S).capsule(...), r.fx.veil(...), r.ui.rect(...)) is a no-op
 // that returns a chainable stub, so drawing code needs no `if (headless)` branches. Reads of unknown numeric fields
 // give 0 when used as numbers.
 
@@ -36,6 +36,7 @@ function makeChain() {
  */
 export function createNullRenderer(width = frameScale().w, height = frameScale().h) {
   const chain = makeChain();
+  /** the lights queued since the last begin() @type {any[]} */ const lights = [];
   const known = {
     headless: true,
     width, height,
@@ -49,14 +50,20 @@ export function createNullRenderer(width = frameScale().w, height = frameScale()
     env: /** @type {any} */ (null),
     batch: chain, fx: chain, ui: chain,
     /** @param {{ x: number, y: number }} cam @param {number} [t] */
-    begin(cam, t) { known.camera.x = cam ? cam.x : 0; known.camera.y = cam ? cam.y : 0; if (t !== undefined) known.time = t; },
+    begin(cam, t) { known.camera.x = cam ? cam.x : 0; known.camera.y = cam ? cam.y : 0; if (t !== undefined) known.time = t; lights.length = 0; },
     end() {},
     /** @param {any[]} layers */
     setLayers(layers) { known.layers = layers; },
     /** @param {any} env */
     setEnvironment(env) { known.env = env; },
+    get environment() { return known.env; },
     preloadPalette() {},
-    addLight() {},
+    /** @param {any} l */
+    addLight(l) { if (l && lights.length < 64) lights.push(l); },
+    frameLights() {
+      return lights.map((l) => ({ name: typeof l.name === 'string' ? l.name : '', x: l.x, y: l.y, radius: l.radius, kind: typeof l.kind === 'string' ? l.kind : 'pool', intensity: l.intensity ?? 1,
+        color: l.color ? [l.color[0], l.color[1], l.color[2]] : [1, 1, 1] }));
+    },
     finishLight() {}, finishSky() {}, settle() {},
     capture() { return null; },
     captureDataURL() { return null; },

@@ -49,10 +49,10 @@ A project with no audio files still sounds. `audio: { manifest: {} }` fetches no
 
 ```js
 const app = await createApp({ canvas, width: 640, height: 360, scenes, initial: 'main',
-  audio: { manifest: {}, storageKey: 'myproject.audio' } });   // synth only; ?mute=1 silences it
+  audio: { manifest: {}, storageKey: 'myproject.audio' } });  // synth only; ?mute=1 silences it
 // anywhere in update():
 app.audio.play('jump');
-app.audio.play('door_slam', { x: 300, y: 200 });              // keyword 'slam' -> the 'hit' recipe
+app.audio.play('door_slam', { x: 300, y: 200 });  // keyword 'slam' -> the 'hit' recipe
 const hum = app.audio.loop('machine_hum', { x: 400, y: 220 }); // loop bed by keyword; hum.stop(0.3)
 ```
 
@@ -91,11 +91,10 @@ const ctx = new OfflineAudioContext(1, 44100, 44100);
 const dur = playSynth(ctx, ctx.destination, 'hit', { gain: 1 });
 const d = (await ctx.startRendering()).getChannelData(0);
 let pk = 0, s = 0; for (const v of d) { pk = Math.max(pk, Math.abs(v)); s += v * v; }
-({ dur, peakDb: 20 * Math.log10(pk), rmsDb: 10 * Math.log10(s / d.length) });   // hit: .13 s, -2.6 dB peak
+({ dur, peakDb: 20 * Math.log10(pk), rmsDb: 10 * Math.log10(s / d.length) });  // hit: .13 s, -2.6 dB peak
 ```
 
-Measured: `hit` .13 s, peak −2.6 dB, RMS −28.7 dB. `pickup` .4 s, peak −11.9 dB. An unknown id's blip peaked at
-−14.4 dB. Synth sounds are placeholders: thin, and the same every time. Replace the ones heard most (steps,
+Synth sounds are placeholders: thin, and the same every time. Replace the ones heard most (steps,
 landings, hits, UI) first.
 
 ## 3. Wire sounds to events
@@ -104,8 +103,8 @@ Gameplay emits facts on the event bus. One table turns each fact into sound, par
 (`createFeel`, `app/feel.js`). Tune feedback in one place:
 
 ```js
-const camera = createCamera({ viewW: 640, viewH: 360 });          // its addTrauma / kick take the feel's shake
-const ps = createParticles({ capacity: 64, seed: 1 });           // ps.update(dt) in the scene's update
+const camera = createCamera({ viewW: 640, viewH: 360 });  // its addTrauma / kick take the feel's shake
+const ps = createParticles({ capacity: 64, seed: 1 });  // ps.update(dt) in the scene's update
 const TYPES = {
   dust: ps.define({ burst: 4, speed: [5, 10], life: [0.2, 0.4], colors: [0x888888], size: [1, 1] }),
   sparks: ps.define({ burst: 4, speed: [5, 10], life: [0.2, 0.4], colors: [0xffcc88], size: [1, 1] }),
@@ -120,8 +119,7 @@ app.feel = createFeel({ events: app.events, audio: app.audio, camera, loop: app.
 app.events.emit('land', { x, y, fall: 60 });
 ```
 
-- **Footsteps come from the rig's foot contacts, not a timer.** Measured with a timer: steps fired at 12 Hz while the feet
-  moved 3 times a second.
+- **Footsteps come from the rig's foot contacts, not a timer**: a timer fires steps the feet do not take.
 - **Classify landings by fall height:** ≥ 48 px is hard. Otherwise every jump sounds like a hard landing.
 - **Use keyed loops** for anything that runs while a state holds: `app.events.emit('sfxLoop', { id: 'machine_hum',
   key: 'm1', on: true, x, y })`, and the same with `on: false` to stop it. The feel bridge handles the `sfx` and
@@ -138,12 +136,12 @@ A loop of synth notes, played from the simulation clock, so it seeks with the sc
 the video. Notes go to the MUSIC bus (music volume, ducked by stingers like a track).
 
 ```js
-const seq = createSequencer({ bpm: 100, stepsPerBeat: 4, tracks: [            // 16th steps; 2 bars of 16 = 4.8 s
-  { voice: 'kick',  steps: 'x...|....|x.x.|....' },                            // '|' and spaces are only for reading
+const seq = createSequencer({ bpm: 100, stepsPerBeat: 4, tracks: [  // 16th steps; 2 bars of 16 = 4.8 s
+  { voice: 'kick',  steps: 'x...|....|x.x.|....' },  // '|' and spaces are only for reading
   { voice: 'snare', steps: '....|x...|....|x...', gain: 0.8 },
-  { voice: 'hat',   steps: '..x.|..x.|..x.|..xX', gain: 0.5 },                 // X = accent (x 1.4)
-  { voice: 'bass',  steps: ['A1', null, null, 'A1', null, null, 'E2', null], len: 2 },   // len in STEPS
-  { voice: 'pluck', steps: 'x.x.x.xx', notes: ['A3', 'C4', 'E4', 'A4', 'G4', 'E4'] },   // hits walk the list
+  { voice: 'hat',   steps: '..x.|..x.|..x.|..xX', gain: 0.5 },  // X = accent (x 1.4)
+  { voice: 'bass',  steps: ['A1', null, null, 'A1', null, null, 'E2', null], len: 2 },  // len in STEPS
+  { voice: 'pluck', steps: 'x.x.x.xx', notes: ['A3', 'C4', 'E4', 'A4', 'G4', 'E4'] },  // hits walk the list
 ] });
 // scene.update (fixed tick):  seq.update(app.sceneTick / 60, app.audio);
 // scene.time(t) (a seek):      seq.seek(t);
@@ -159,12 +157,12 @@ const seq = createSequencer({ bpm: 100, stepsPerBeat: 4, tracks: [            //
 | `playVoice(ctx, dest, voice, hz, { len, gain, when })` | the voice on any `BaseAudioContext` (an `OfflineAudioContext` to check it, as above) |
 
 - **Timing:** `update(t)` plays every step that starts before the next tick, with `delay` = how far ahead it is, so
-  notes land on the exact step time (measured: every traced note lands on the 16th grid). Steps per tick do not
+  notes land on the exact step time. Steps per tick do not
   have to divide: 100 bpm 16ths are 0.15 s = 9 ticks, 128 bpm ones 7.03 ticks.
 - **Write music as data**, like the picture: a key (A minor above), a bass on the roots, a pluck on chord tones, drums
   sparse at first; then layers come in with `seq.mute(k, false)` at story beats (a gate opens, the chase starts).
   Change the patterns at a fact (`createSequencer` again with `start` = the bar's time), not per tick.
-- **Measured** (4.8 s, five tracks, 52 notes): record `--audio` peak −0.7 dBFS, RMS −13.8 dBFS. That is loud:
+- **It is loud** (five tracks peak near −0.7 dBFS in a recording):
   set `app.audio.setVolume('music', 0.6)` under sound effects, or give tracks `gain` 0.5–0.8.
 - **What it is not:** a placeholder-quality synth (raw oscillators, no reverb). For a finished soundtrack, generate
   music (§5) and keep the sequencer for prototypes, jingles and reactive layers.
@@ -195,10 +193,10 @@ to the manifest file.
 ```
 
 ```js
-scene.enter = (app) => { app.audio.setScene('main'); };       // cross-fades music + ambience, decodes the scene set
-app.audio.stinger('theme_end');                                 // one-shot cue that ducks the music
-app.audio.setLowpass('pause');                                  // 'off' | 'pause' | 'underwater' | Hz
-app.audio.duck(0.35, 1);                                        // dip the music to 35 % for 1 s
+scene.enter = (app) => { app.audio.setScene('main'); };  // cross-fades music + ambience, decodes the scene set
+app.audio.stinger('theme_end');  // one-shot cue that ducks the music
+app.audio.setLowpass('pause');  // 'off' | 'pause' | 'underwater' | Hz
+app.audio.duck(0.35, 1);  // dip the music to 35 % for 1 s
 ```
 
 | field | meaning |
@@ -218,7 +216,7 @@ app.audio.duck(0.35, 1);                                        // dip the music
 
 Validate the manifest with `parseManifest(json)` → `{ errors, warnings }`. Warnings list ids that match nothing.
 The two common mistakes are an id with no caller and a caller with no id. Generate files only for ids that code
-already plays: in one measured project, 19 of 44 generated ids had no caller.
+already plays.
 
 ## 5. Generate music, ambience and sfx
 
@@ -244,22 +242,20 @@ tracks sound like one score.
 one-shot." For ambience: "Steady <place> ambience, continuous, even level, no close sounds, no sudden events, no
 music."
 
-Lessons, all measured:
-- **One event per prompt.** Of 28 two-event prompts ("hurt, then die, separated by silence"), only 3 came back as
-  two clean events. Describe the sound only, never the game.
+Lessons:
+- **One event per prompt.** A two-event prompt ("hurt, then die, separated by silence") rarely comes back as two
+  clean events. Describe the sound only, never the game.
 - **Rises and builds come back steady.** For a charge-up, use a variable-rate resample plus a gain ramp in ffmpeg,
   or reverse a decaying take.
-- **Music models fade in and out even when told not to.** 9 of 11 tracks dipped 6–22 dB at a plain cross-fade
-  loop. Set `loopStart` / `loopEnd` from measurement (§6); that cut the worst dip from −21.6 to −6.2 dB.
-- **"Too thin" cannot be fixed with gain.** 8 dB of limiting bought 0.9 LU. Regenerate with more body.
+- **Music models fade in and out even when told not to**, so a plain cross-fade loop dips 6–22 dB. Set
+  `loopStart` / `loopEnd` from measurement (§6).
 - **Quiet takes raised 20–30 dB carry codec hiss.** A slow attack (more than 60 ms to peak −6 dB) or more than
   30 ms of leading silence feels late on impacts.
-- **Listen.** Numbers catch level and seams, not wrong sounds: a project can pass every number with 299 generated
-  files nobody has heard. Play each one in the page at least once.
+- **Listen**: numbers catch level and seams, not wrong sounds.
 
 ## 6. Post-process with ffmpeg
 
-Every command below was run as written, from the project folder. Keep generated originals in `audio-src/`, OUTSIDE
+Run these from the project folder. Keep generated originals in `audio-src/`, OUTSIDE
 the folder you ship or embed (`build-single --embed audio` takes every file under `audio/`). Ship only processed files.
 
 ```sh
@@ -283,8 +279,8 @@ ffmpeg -hide_banner -nostats -i audio/sfx/hit_1.mp3 -af ebur128 -f null - 2>&1 |
 ```
 
 - In step 2 of the sfx recipe, set `volume` to −3 minus the measured `max_volume`. The example reads max 0.0 dB,
-  hence −3 dB. Measure again after encoding: MP3 overshoots on noisy sounds. One measured case targeted −3 dB and
-  read −0.7 dB after encoding. Re-run with the overshoot subtracted.
+  hence −3 dB. Measure again after encoding: MP3 overshoots on noisy sounds. Re-run with the
+  overshoot subtracted.
 - **Write numbers literally in shell filter strings.** In zsh, `$X:c1` inside a filter string is a modifier, not
   "$X then :c1". Use `${X}` or plain numbers.
 - `loudnorm` in one pass is fine for beds. Very short clips (< 3 s) are better peak-normalised and then levelled
@@ -324,18 +320,16 @@ error from 3.7 to 0.4 LU.
 
 ## 8. Lazy loading and memory
 
-Measured with streaming and per-scene sets against decoding everything: decoded PCM 66 → 3.7 MB on the title screen
-and 126 → 13 MB in play; browser memory +274 → +104 MB; MP3 requests in the first 10 s 142 → 54.
 - **Music, ambience and stingers stream** through pooled media elements: no PCM buffer. A 150 s stereo track is
   ~55 MB as PCM and ~2.4 MB as MP3. Elements are pooled because the browser does not free them promptly (~3.5 MB
   per scene change when new ones were made).
 - **Sfx decode in sets** into an LRU cache capped at `sfxCapMB` (16). `core` decodes at load, the scene set on
   `setScene`, and other sets on first use.
 - `audio.preloadScene(id)` opens the next scene's streams and fetches its sounds ahead of a transition.
-- **Single-file builds:** audio is skipped unless asked for, because base64 audio is large (measured: one build at 11.4 MB).
+- **Single-file builds:** audio is skipped unless asked for, because base64 audio is large.
   `build-single.mjs index.html --out dist/game.html --embed audio --audio --audio-bitrate 64k` embeds it lazily,
   decoded on first request. Keep the whole file under the 8 MB budget (`checks.md` §9).
-  **Gotcha, measured:** streamed music and ambience load through media elements, which bypass the embed shim. The
+  **Gotcha:** streamed music and ambience load through media elements, which bypass the embed shim. The
   single file then requests `audio/music/*.mp3` from the server and plays NO music (404s, `music: null`). For a
   single-file build, create the audio with `stream: false`
   (`audio: { manifestUrl: 'audio/manifest.json', stream: false }`, or `?audiostream=0` to try it). Tracks are then decoded from the embedded
@@ -358,13 +352,13 @@ plays it live from the same clock `render` reads (not during a seek hold), and r
 // a 6 s loop with sound: beds under everything, cues at times on the loop, a little music
 const T = 6;
 const score = createScore({
-  loop: T,                                                   // cues repeat every T s; 0 = a film (no wrap)
-  beds: [{ id: 'fire', gain: 0.5 }, { id: 'hum', gain: 0.25 }],              // synth loop beds (or manifest loops)
+  loop: T,  // cues repeat every T s; 0 = a film (no wrap)
+  beds: [{ id: 'fire', gain: 0.5 }, { id: 'hum', gain: 0.25 }],  // synth loop beds (or manifest loops)
   cues: [
-    { at: 0.4, play: 'whoosh', gain: 0.7 },                                  // once per loop, at 0.4 s
-    { at: [1.0, 1.3, 4.1], play: 'hit', gain: 0.4, vary: 0.08 },             // several times; ±8 % pitch and gain
-    { every: 1.5, at: 0.2, play: 'step', gain: 0.25, pan: -0.3 },            // 0.2, 1.7, 3.2, 4.7
-    { at: 3, note: 'bell', n: 'E5', len: 0.4, gain: 0.5 },                   // a synth voice note (music bus)
+    { at: 0.4, play: 'whoosh', gain: 0.7 },  // once per loop, at 0.4 s
+    { at: [1.0, 1.3, 4.1], play: 'hit', gain: 0.4, vary: 0.08 },  // several times; ±8 % pitch and gain
+    { every: 1.5, at: 0.2, play: 'step', gain: 0.25, pan: -0.3 },  // 0.2, 1.7, 3.2, 4.7
+    { at: 3, note: 'bell', n: 'E5', len: 0.4, gain: 0.5 },  // a synth voice note (music bus)
   ],
   parts: [createSequencer({ bpm: 120, tracks: [{ voice: 'pluck', steps: 'x.x.x...', notes: ['A3', 'C4', 'E4'] }] })],
 });
@@ -387,8 +381,7 @@ node $S/scripts/record.mjs index.html --out out/loop.mp4 --seconds 6 --audio --t
 
 - **Seamless by construction.** When `--seconds` is a whole number of loops, the render starts 2 s early (tails and
   beds are already sounding at the first sample) and the 0.5 s after the end is cross-faded into the head, so the
-  last sample runs into the first. Measured on a 4 s test loop: the jump across the seam is 68 LSB against a mean
-  sample-to-sample step of 178. Other lengths render plainly and record says the audio is NOT seamless.
+  last sample runs into the first. Other lengths render plainly and record says the audio is NOT seamless.
 - **Sync to the picture** by sharing numbers: the cue at `at` is frame `at × fps`; a hit that matches a motion
   `pulse(t, T, n, phase)` sits at `at: phase * T / n` with `every: T / n`.
 - **Levels:** the same buses as a game (§1, §7). A score of beds + a few cues lands near −24 dBFS RMS; set beds
@@ -417,8 +410,8 @@ for being late. The same render in the page: `__px.audio.render({ from, seconds 
 score).
 
 **Byte-identical renders.** Chrome adds up three or more connections into one audio node in an order
-that changes from run to run; the float rounding then flips a few 16-bit samples (measured: 19 228 samples differing by
-up to 4.5e-8, from a recipe that sums four sources). Every engine connection goes through `plug()` (`audio/mix.js`),
+that changes from run to run; the float rounding then flips a few 16-bit samples. Every engine connection goes
+through `plug()` (`audio/mix.js`),
 which on an offline context chains the inputs so no node sums more than two; `--twice` compares the WAV byte for byte.
 If it differs (your own nodes connected with `.connect` into a shared
 node), record prints how many samples differ and by how much: up to 2 LSB is that rounding; more means the two runs

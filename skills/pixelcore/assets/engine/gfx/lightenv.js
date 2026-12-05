@@ -24,7 +24,7 @@ export const LIGHT_ENV_FIELDS = Object.freeze([
   ['grade.saturation', '1', '0 = grey', '0.75–1.1'],
   ['grade.tint', '[1,1,1]', 'multiplies the image (keep ~neutral: tint shifts every material)', ''],
   ['grade.shoulder', '0.6', 'identity below, soft roll-off to 1 above', '0.5–0.8'],
-  ['grade.dither', '0.03', 'width of the dithered seam between two palette entries (0 hard, 1 full ordered gradient); wide dither reads as a checker at 1×', '0–0.06'],
+  ['grade.dither', '0.03', 'width of the dithered seam between two palette entries (0 hard, 1 full ordered gradient); wide dither reads as a checker at 1×. Past 0.06 with a palette set the renderer says so once (ditherNotice)', '0–0.06'],
   ['grade.ditherFar', '0', 'the same behind the play plane [bg]', '0'],
   ['grade.bands', '0', '> 0: light quantised to that many perceptual bands before shading', '0'],
   // sky + well
@@ -46,17 +46,18 @@ export const LIGHT_ENV_FIELDS = Object.freeze([
   ['sun.face', '1', 'share of the key a CAMERA-FACING px gets (flat normal); a facet tilted away gets face × nz. < 1 = tops, ledges and lit flanks carry the key, faces sit in half light (high suns). FIGURES TAKE IT TOO: a flat-drawn mover is all camera-facing px, so every px of it gets exactly face × the key (one tone per colour, never a split) and it sits in the same half light as the walls round it. A figure whose ramp was picked for the full key reads a step dark under face < 1: lift it with env.actorLight, or pass keyLight({ face: 1 })', 'noon 0.35–0.5; 1 elsewhere'],
   ['sun.shadowLength / softness / bias / slack / maxDist', '90 / .5 / .012 / .75 / 48', 'depth-offset shadows (shadowLength and maxDist are px that scale with the frame)', ''],
   ['sun.casterMin / casterClamp / farFade / shadowStrength', '.24 / Z.HERO / [WALL+.015, bgStart] / 1', 'who casts; receivers fade before the background', ''],
-  ['sun.cast {dist, floor, floorFar, near, spread, soak, topDist}', '160, .2, .55, [40,88], .06, [2.5,6], = dist', 'play-plane cast shadow (umbra floor, steps by distance)', 'floor 0.18–0.25, floorFar ~0.55'],
+  ['sun.cast {dist, floor, floorFar, near, spread, soak, topDist}', '160, .2, .55, [40,88], .06, [2.5,6], = dist', 'play-plane cast shadow (umbra floor, steps by distance; spread = the half-tone band at a shadow\'s edge, 2 × spread × distance px wide and drawn from where that is a whole px: within 0.5 / spread px of its caster a shadow is crisp, so a short one is all umbra; spread 0 = crisp at any distance)', 'floor 0.18–0.25, floorFar ~0.55'],
   ['sun.cookie {scale, contrast, speed, coverage, softness, wind, fps, far}', '140, 0 (off), 0, .55, .5, [1,.25], 12, 0', 'dappled light patches (contrast > 0 turns them on; speed > 0 makes the scene boil)', 'contrast ≤ 0.3, speed 0'],
   ['sun.cookie {kind, aspect, farAspect}', "'dapple', 1.5, 3", "kind 'cloud' = CLOUD SHADOW, the key that is SEEN to move: a few large masses (scale px wide, scale / aspect tall) in two flat levels (umbra + a half-tone band `softness` wide) that TRANSLATE by whole px (wind × speed), so a shadow slides and nothing boils. Evaluated at the px's own layer position: with `far` > 0 the planes behind show it too (each at its own scale and speed × its parallax, squashed by farAspect: shadows lying on a sea, a plain), moving in time only, never with the camera [bg, rigid]. The dapple (default) is leaf light: it morphs, and at contrast < 0.3 its drift changes a few px in a hundred. stats.key.cloud says which", "contrast 0.3–0.45, scale 200–300, speed 4–10, far 0.5–0.8"],
-  ['sun.cast {casterDist, self}', '48, true', "FORM CASTERS: a play-plane solid painted with occ OCC_CAST (176; gfx/pixelbuf.js) keeps its own light — the key never shades it with its own body — and throws its shadow casterDist px, no farther. For a mass with its own normals over what it shades (a hull, an envelope, a tank, a boulder); ground and ledges stay occ 255. self false = every solid is a form caster. A low sun with occ 255 masses otherwise puts each mass and everything `dist` px behind it in umbra", 'casterDist 24–64'],
+  ['sun.cast {casterDist, self}', '48, true', "FORM CASTERS: a play-plane solid painted with occ OCC_CAST (176; gfx/pixelbuf.js) keeps its own light — the key never shades it with its own body — and throws its shadow at most casterDist px: nothing more than casterDist px from a form caster is shaded by it, on the ground or on another form caster. casterDist is ONE length for every form caster of the frame, the CAP: under it each caster throws as far as its own body runs along the light (the casterThrow row), so a low prop's shadow is as long as the prop is tall and only a mass taller than the cap reaches it. keyLight() writes the cap from the elevation (48 up to 45°, 28 at 60°, 13 at 75°, never under 12; its `caster` option sets it outright). A thing whose shadow must be longer than the cap, or lie apart from its body, leaves the per-frame cast: a thin thing held off the ground (a rail, a bar on posts) is painted occ 0 with contact shade (paint/rimbake.js bakeOcclusion), a standing mass gets its own baked cast (bakeCast with its `length` and `perByte`). For a mass with its own normals over what it shades (a hull, an envelope, a tank, a boulder); ground and ledges stay occ 255. self false = every solid is a form caster. A low sun with occ 255 masses otherwise puts each mass and everything `dist` px behind it in umbra", 'casterDist 12–64'],
+  ['sun.cast.casterThrow', '1 (0 with a casterDist of your own)', "px of shadow a FORM CASTER throws per px of its OWN BODY along the light, up to casterDist. The cast reads a silhouette, so the body behind the face that looks at a receiver stands for the caster's height: a bar 2 px thick throws 2 px × casterThrow, a prop 9 px tall 9 px × casterThrow, a tall mass the whole casterDist, and a rounded body a rounded shadow. An upright throws from its FOOT by the body straight above it: a pole 2 px thick under a side key throws a line as long as it is tall × casterThrow from its foot (beside its length only its thickness × casterThrow). keyLight() writes cot(elevation), 0.25 … 3 (1.28 at 38°, 1 at 45°, 0.58 at 60°; its `throw` option sets it outright). A COVER is exempt: an awning, a porch roof, a roof over an open side painted occ OCC_COVER (192; gfx/pixelbuf.js) shades everything within casterDist px down-light of it however thin it is. 0 = no such limit for any form caster, and that is what an env gets that sets casterDist itself and no casterThrow (the length it names is thrown by every form caster). Not applied with self false", '0.25–3; 0 for the plain sweep'],
   ['sun.cast.actorDist', '– (no cap of its own)', "px a MOVER throws its shadow: every px the frame drew that is not the play layer's own (a figure, a carried prop, a Batch platform). Caps the depth-offset shadow (a figure onto the wall behind it) and the cast march (a Batch solid) alike; the scene's own relief keeps shadowLength / maxDist / cast.dist. keyLight() sets it (24 px × the frame unit, less under a high key), so a low key that runs the scene's shadows long leaves a figure a short one. Needs the play layer's caster map (the renderer builds it for every scene)", '12–32 × the frame unit'],
   ['sun.farShadowAir', '1', 'share of the shafts and area pools (env.areas) that still lands on a background px in FULL baked key shade (needs sun.farShadow). They are added after the key, so at 1 they lift a baked shade back to the plane\'s mid value [bg, rigid]', '0.2–0.5'],
   ['fog.keepShade', '0', 'share of the haze taken off a background px in FULL baked key shade (needs sun.farShadow; mark door voids, deep undersides, the lee of a mass with paintKeyShade / castKeyShade): the darks of a far plane survive a daylight haze [bg, rigid]', '0.4–0.7'],
   ['rim {plane, minThick}', 'false, 10', "the rim as a LIT PLANE (plane: true — ask for this one): an edge that faces the light along x is round(width × |dir.x|) px wide, one that faces it along y round(width × |dir.y|) (width default 2 here: 2 px where the edge faces the key squarely, 1 where it grazes it), and only a mass at least minThick px thick, into the mass and along the edge, takes it: posts, poles, crate lips, ropes, nets and grass keep their own colour. The foreground takes none unless fg is given (true / 'all'). solid defaults to 0.3; undithered and under the bloom threshold like the line. stats.key.rim = 3", 'width 2, minThick 8–14, gain 1–2.5'],
   ['sun.farWell / farWellRange', '0 / [.05,.35]', 'farWell > 0 WITH env.shafts: background layers get the key only where the frozen shaft haze amount passes farWellRange (the well). 0 = the key reaches every far layer. Without a shafts block the gate is off (a warning says so); a well with no visible haze = shafts.intensity 0 [bg]', '0; 1 with a well'],
   ['sun.farShadow', '– (off)', 'key share left in a baked KEY SHADE behind the play plane: on background layers the occ byte becomes how deep a px sits in the key\'s shadow (paint/surface.js castKeyShade, paintKeyShade). The px keeps its relief and the fill, so the shaded part stays a form [bg, rigid]', '0.1–0.25'],
-  ['litClamp', '0.7', 'the brightest channel a non-emissive px reaches (the colour is scaled down whole, hue kept): keeps lit surfaces under the hot palette entries. White under a warm key needs ≥ 1, or it stops at a light grey and snaps to whatever pale entry is nearest', '0.42–0.7 lamps; 1–1.1 sunlit white'],
+  ['litClamp', '0.7', 'the brightest channel a non-emissive px reaches (the colour is scaled down whole, hue kept): keeps lit surfaces under the hot palette entries. White under a warm SUN needs 1–1.1, or it stops at a light grey and snaps to whatever pale entry is nearest; white under a warm LAMP is the lamp case (at 1–1.1 its pool sits near white and takes the ramp\'s own top steps)', '0.42–0.7 lamps (on white 0.6–0.8); 1–1.1 sunlit white'],
   ['warmCap {clamp, knee, ratio}', 'off (clamp .45, knee .6, ratio [1.15,1.6])', 'light whose r/g is in ratio stops at clamp through a shoulder', ''],
   ['emissiveGain', '0.5', 'self-brightness of emissive pixels (albedo × emis × 4 × gain)', '0.25–1'],
   // GI
@@ -98,7 +99,7 @@ export const LIGHT_ENV_FIELDS = Object.freeze([
   ['lights.soak / shadow / free / normal / stride', '28 / 6 / 3 / .3 / 2', 'occlusion march: soak = px a light fades over INSIDE the solid it touches; shadow = px over which it fades through OTHER solids (bigger = lighter shadows); free = px passed for free; normal = how much a surface facing the light gains (bumps, bevels, tilted blocks)', 'speckle: shadow 2, soak 40; figures by a lamp: shadow 12–16'],
   ['lights.penumbra', '0', 'soft occluder shadows: two more rays to the light\'s edges (± penumbra × distance) — the shadow of an occ 255 solid gets a half-tone band that widens away from it instead of a stepped hard wedge (3× the march cost of point / glow lights)', '0.15–0.25 by shelves, beams, props'],
   ['lights.shadowMin', '0', 'least share of a point light that gets through other solids: the floor of every occluder shadow (an occ 255 figure by a lamp throws a readable shadow, not a black cone)', '0.25–0.45'],
-  ['lights.dither / wobble / wobbleScale', '.02 / .4 / 9', 'world-anchored dither seam and noise that bends the falloff contours (0 / 0 = the palette draws contour RINGS round every light)', 'dither ≤ 0.02, wobble 0.1–0.4'],
+  ['lights.dither / wobble / wobbleScale', '.02 / .4 / 9', 'world-anchored dither seam and noise that bends the falloff contours (0 / 0 = the palette draws contour RINGS round every light). A dither past 0.02 stipples every lamp pool with single px: with a palette set the renderer says so once (ditherNotice); break rings with wobble and with ramps that hold the lamp-lit tones instead', 'dither ≤ 0.02, wobble 0.1–0.4'],
   ['lights.breath / breathPeriod / arrive / budget', '.02 / 4.2 / 9 / 12', "slow swell of point lights; ticks to come on; lights shown in full (past it the furthest from the view centre fade: addLight({ important: true }) keeps one, the renderer names the faded ones once)", 'breath ≤ 0.03'],
   // time
   ['loop', '0 (off)', 'seamless-loop length in seconds: every time-driven period (lights.breathPeriod, shafts.streak.swayPeriod / breathePeriod) snaps to a divisor of it and every drift (fog.mistSpeed, sun.cookie.speed, shafts.streak.speed, shaft noise) stops. Time-driven fields otherwise: breath 4.2 s, sway 24 s, breathe 6.5 s', 'the clip length (films / GIF loops)'],
@@ -139,7 +140,8 @@ export const envDrift = (env, v) => (env && env.loop > 0 ? 0 : v);
 
 /**
  * THE KEY LIGHT IN ONE CALL: where it stands, as two angles, → the env fields that must agree (sun.dir, sun.face,
- * sun.wrap, sun.shadowLength, sun.cast.dist, and the rim when it stands behind the scene). Returns a PATCH of existing
+ * sun.wrap, sun.shadowLength, sun.cast.dist, sun.cast.casterDist, sun.cast.casterThrow, sun.cast.actorDist, and the rim when it stands
+ * behind the scene). Returns a PATCH of existing
  * fields ({ sun, rim? }); merge it with mergeEnv(env, patch) (app/app.js: nested blocks are merged, not replaced).
  *   azimuth    degrees round the picture: 0 = the light stands to the RIGHT, 90 = straight ABOVE, 180 = to the left,
  *              270 = below. Shadows fall the other way
@@ -153,8 +155,16 @@ export const envDrift = (env, v) => (env && env.loop > 0 ? 0 : v);
  *              share like every camera-facing px (see the sun.face row): face 1 keeps flat-drawn movers at the full key
  *   actor      px a mover's own shadow may run (sun.cast.actorDist; default 24 × the unit, less under a high key):
  *              the scene's relief shadows follow `length`, a figure's stays by its body
+ *   caster     the most px a FORM CASTER (occ OCC_CAST) throws its shadow (sun.cast.casterDist). Default: 48 × the
+ *              unit × cot(elevation), held to 12 … 48 × the unit (48 up to 45°, 28 at 60°, 13 at 75°: a high key throws
+ *              a short one); with `length` given, length × 48 / 90, at most 48 × the unit. It is ONE cap for every form
+ *              caster of the frame; under it each throws by its own body (`throw`). A mass that must throw farther
+ *              gets a larger `caster` or its own baked cast (bakeCast)
+ *   throw      px of shadow a form caster throws per px of its own body along the light (sun.cast.casterThrow).
+ *              Default: cot(elevation), held to 0.25 … 3 (1 at 45°): a prop's shadow is as long as the prop is tall
+ *              × this, a 2 px bar's 2 px × this. 0 = every form caster throws `caster` px whatever its size
  * @param {{ azimuth?: number, elevation?: number, behind?: boolean, color?: ArrayLike<number>, intensity?: number,
- *   length?: number, face?: number, actor?: number, unit?: any }} [o]
+ *   length?: number, face?: number, actor?: number, caster?: number, throw?: number, unit?: any }} [o]
  * @returns {{ sun: Record<string, any>, rim?: Record<string, any> }}
  */
 export function keyLight(o = {}) {
@@ -172,9 +182,11 @@ export function keyLight(o = {}) {
   const face = o.face !== undefined ? Math.min(1, Math.max(0, o.face)) : keyFace(el, behind);
   const wrap = behind ? 0.9 : 0.6 + 0.35 * cs;
   const len = o.length ?? S.len(90) * cot * (behind ? 1.5 : 1);
+  // a form caster's throw follows the key too: cot(elevation) of the default 48, held to 12 … 48 (a high key: short)
+  const caster = o.caster ?? Math.min(S.len(48), o.length !== undefined ? (o.length * 48) / 90 : S.len(48) * Math.max(0.25, cot));
   /** @type {{ sun: Record<string, any>, rim?: Record<string, any> }} */
   const patch = { sun: { enabled: true, dir, face: r6(face), wrap: r6(wrap), shadowLength: r6(len), cast: { dist: r6(Math.min(2 * S.len(160), (o.length ?? S.len(160)) * Math.max(0.25, cot))),
-    actorDist: r6(o.actor ?? S.len(24) * Math.min(1, Math.max(0.75, cot))) } } };
+    casterDist: r6(Math.max(0, caster)), casterThrow: r6(Math.max(0, o.throw ?? Math.max(0.25, cot))), actorDist: r6(o.actor ?? S.len(24) * Math.min(1, Math.max(0.75, cot))) } } };
   // colour and strength only when given: the env's own stay otherwise
   if (color) patch.sun.color = color;
   if (o.intensity !== undefined) patch.sun.intensity = intensity;
@@ -191,4 +203,23 @@ export function keyLight(o = {}) {
 export function keyFace(elevation = 45, behind = false) {
   const sn = Math.sin(Math.min(90, Math.max(0, elevation)) * (Math.PI / (2 * 90)));
   return behind ? 0.3 + 0.15 * sn : 0.35 + 0.65 * sn;
+}
+
+/** the widest dither that keeps single px out of a palette frame: the point lights' seam, the grade's seam */
+export const DITHER_MAX = Object.freeze({ lights: 0.02, grade: 0.06 });
+
+/**
+ * What to say about an env whose dither is past what a palette frame carries: '' when it is fine (no palette, or
+ * lights.dither ≤ 0.02 and grade.dither ≤ 0.06), else one line naming the field, its value, the limit and what to do
+ * instead. The renderer prints it once per env (console); checks may call it with the env they are given.
+ * @param {any} env @returns {string}
+ */
+export function ditherNotice(env) {
+  if (!env || !env.palette) return '';
+  const lt = env.lights ? +env.lights.dither : NaN, gr = env.grade ? +env.grade.dither : NaN, why = [];
+  if (lt > DITHER_MAX.lights) why.push(`lights.dither ${lt} is over ${DITHER_MAX.lights}`);
+  if (gr > DITHER_MAX.grade) why.push(`grade.dither ${gr} is over ${DITHER_MAX.grade}`);
+  if (!why.length) return '';
+  return `dither: ${why.join(' and ')} with a palette set: the seam between two palette entries becomes a stipple of single px across every lit surface. ` +
+    `Keep lights.dither ≤ ${DITHER_MAX.lights} and grade.dither ≤ ${DITHER_MAX.grade}; steps round a lamp are cured by ramps that hold the lamp-lit tones and by lights.wobble 0.1–0.4, not by a wider dither.`;
 }

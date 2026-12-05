@@ -32,6 +32,9 @@
 
 import { hash1 } from '../core/rng.js';
 import { approach, clamp, damp } from '../core/math.js';
+
+/** px from its target at which the smoothed view is taken to have arrived (exponential smoothing never lands) */
+const SETTLE = 1e-3;
 import { frameScale, scaleTable } from '../core/scale.js';
 
 /** Camera feel constants, written for k = 1 (a 640×360-class view): createCamera scales every px and px/s entry (CAMERA_LENGTHS) by its view's unit
@@ -526,6 +529,11 @@ export function createCamera(opts = {}) {
       // smoothing + clamp
       baseX += (tx - baseX) * damp(T.K_X, dt);
       baseY += (ty - baseY) * damp(fallingFast ? T.K_FALL : T.K_Y, dt);
+      // the smoothing closes on its target without ever landing on it: within SETTLE px it is there. Without this a
+      // camera at the upper clamp rests at pxW − viewW − 1e-13, which floors to one px short of the scene's end (the
+      // lower clamp floors to itself), and a body at rest scrolls the view by fractions of a px for seconds
+      if (tx - baseX < SETTLE && baseX - tx < SETTLE) baseX = tx;
+      if (ty - baseY < SETTLE && baseY - ty < SETTLE) baseY = ty;
       baseX = clampX(baseX, bx, bw);
       baseY = clampY(baseY, by, bh);
 

@@ -52,10 +52,10 @@ const S = setFrame(FRAME.width, FRAME.height), px = S.px;
 //    in-between steps the light needs). The renderer snaps the lit image to it with a layer-anchored dither.
 const STONE = rampFrom([0x0a0c11, 0x2b313c, 0x5f6878, 0xa9b3c2, 0xe6ebf2], 20);   // blue-grey: everything solid
 const WARM = rampFrom([0x8a5530, 0xe0a060, 0xffd9a6, 0xfff6e8], 5);                // the lamp's glow needs warm steps
-const LAMP_COLOR = hexToLinear(0xffb36b);                          // the warm point light (linear rgb)
-// What the lamp makes of the stone at half and full strength: the in-between tones a warm-lit wall needs, or the
-// palette snap picks the cold ramp and the lamp's pool turns into rings (light.md §14). No neutral grey ramp.
-const STONE_LIT = mixRamps([STONE.slice(4, 16)], [0.5, 1.4].map((k) => LAMP_COLOR.map((c) => c * k)), { fill: [0.15, 0.16, 0.19], steps: 8 });
+const LAMP_COLOR = hexToLinear(0xffb36b), LAMP_POWER = 1.6, LAMP_EMIS = 110;   // the warm point light (linear rgb), the lamp post's intensity, the glow of its own px (emissive 90–130: higher blooms a small lamp into a pale disc)
+// What the lamp makes of the stone up to the FULL strength of its pool (colour × intensity × lights.k 3 × ~.5): a palette
+// that stops short sends the pool's brightest tone to the nearest accent ramp, and the pool turns into rings (light.md §14).
+const STONE_LIT = mixRamps([STONE.slice(4, 16)], [0.3, 0.65, 1].map((u) => LAMP_COLOR.map((c) => c * u * LAMP_POWER * 1.5)), { fill: [0.15, 0.16, 0.19], steps: 8 });
 registerPalette('starter', buildPalette({ ramps: [STONE, WARM, ...STONE_LIT] }));
 
 // ---- 2. Layout + stack — REPLACE ME. A collision grid (8 px tiles) gives the bake its surface fields. Places are shares
@@ -64,7 +64,7 @@ registerPalette('starter', buildPalette({ ramps: [STONE, WARM, ...STONE_LIT] }))
 /** Scene layout derived from the view size, so `new-project --size` works for any aspect. @param {number} W @param {number} H */
 function makeLayout(W, H) {
   const cols = Math.ceil((W * 1.5) / 8), rows = Math.ceil(H / 8);
-  const ground = rows - Math.max(5, Math.round(rows * 0.16));          // first solid row of the floor
+  const ground = rows - Math.max(4, Math.round(rows * 0.16));          // first solid row of the floor (the ground band is 16 % of the frame here: over 12 % its cut face wants strata, see its paint below)
   const stepX = Math.round(cols * 0.66), stepW = Math.min(px(16), cols - stepX), stepH = px(4);   // (tile counts scale too)
   const ledgeX = Math.round(cols * 0.22), ledgeN = px(9), ledgeY = ground - ledgeN;
   const grid = [];
@@ -143,21 +143,21 @@ function bake(L, seed, view) {
           }
           // a far mass is still a SURFACE: a shape from its profile, a RELIEF form for the key, a calm material (`detail`)
           const ridge = shapeFn(0, 0, F.w, F.h, (x, y) => (y >= top[x] ? 1 : 0));
-          paintSurface(F, ridge, formRelief({ shape: ridge, round: px(36), bumps: [[0.012 / S.k, S.len(14)], [0.04 / S.k, S.len(6)]], seed }),
+          paintSurface(F, ridge, formRelief({ shape: ridge, round: px(36), bumps: [[0.012 / S.k, S.len(24)], [0.04 / S.k, S.len(10)]], seed }),
             { ramp: STONE, body: 8, pattern: patternOf('grain', { cell: [px(56), px(5)], small: 0, seed: seed + 5 }), detail: STACK.planes[1].detail, seed });
         },
       },
       {
         name: 'mid', paint(ctx) {                                  // round columns, a big box, a post: REPLACE ME
           const M = ctx.layers.mid, detail = STACK.planes[0].detail;   // a far plane's materials go calm by its `detail`
-          for (let i = 0, x = px(12); x < M.w; i++) {
-            const w = px(10) + Math.round(hash1(i, seed) * px(22)), h = px(70) + Math.round(hash1(i + 50, seed) * M.h * 0.35);
+          for (let i = 0, x = px(12); x < M.w; i++) {                  // sized as shares of the plane, tall and close: a plane behind the play plane shows 8 % of the frame or more
+            const w = Math.round(M.w * (0.018 + 0.018 * hash1(i, seed))), h = Math.round(M.h * (0.36 + 0.3 * hash1(i + 50, seed)));
             if (x < L.walkMin + px(18) && x + w > L.walkMin - px(18)) x = L.walkMin + px(18);   // calm behind the actor's rest place: a figure stands off what is behind it
             const top = M.h - h, cap = hash1(i + 99, seed) < 0.5;   // half of them end in a round cap
             const shape = cap ? shapeOp(shapeRect(x, top + w / 2, w, h), shapeEllipse(x + w / 2, top + w / 2, w / 2, w / 2), 'or') : shapeRect(x, top, w, h);
-            // a ROUND form: the courses wrap round it and its tone falls in bands toward the key
-            paintSurface(M, shape, formRound({ of: 'cylinder', box: [x, top, w, h] }), stuff(5, 'courses', [px(12), px(6)], seed + i, { detail }));
-            x += w + px(18) + Math.round(hash1(i + 7, seed) * px(60));
+            // a ROUND form: the courses wrap round it and its tone falls in bands toward the key (tilt: a hard lit and shade side, so the plane shows two values)
+            paintSurface(M, shape, formRound({ of: 'cylinder', box: [x, top, w, h], tilt: [0.9, -0.8] }), stuff(5, 'courses', [px(12), px(6)], seed + i, { detail }));
+            x += w + Math.round(M.w * (0.018 + 0.028 * hash1(i + 7, seed)));
           }
           const { x: mx, y: my } = L.mass;                          // the same box as on the play plane, larger
           paintBox(M, mx - px(8), my, px(96), M.h - my, undefined, (b) => stuff(b, 'courses', [px(16), px(7)], seed + 40 + b, { detail }));
@@ -171,17 +171,17 @@ function bake(L, seed, view) {
         //   occ 255  things a lamp must NOT light through: the ground and floor slab, solid rock, a thick wall the
         //            camera sees in section, a pillar standing IN FRONT of a light (it throws a shadow)
         //   occ 0    everything the light lands ON: a room's back wall, a building front seen face-on, shelves, furniture
-        //            and fixtures against a wall, frames, bars, thin parts, figures
-        //   OCC_CAST a FORM CASTER: a solid with its own normals that keeps its own light and throws a short shadow
+        //            and fixtures against a wall, frames, bars, figures, thin parts (over a solid: that solid's occ)
+        //   OCC_CAST a FORM CASTER: a solid with its own normals that keeps its own light; all throw ONE length (light.md §22)
         // A back wall left at 255 makes every lamp in front of it a small hard star that lights nothing (light.md §15).
         // Check with `--view occluder` (white = blocks light): only the ground and real solids should be white.
         name: 'surface', paint(ctx) {                              // the play surface from the grid's surface fields
           const P = ctx.layers.surface, s = /** @type {NonNullable<typeof ctx.surface>} */ (ctx.surface);
-          // The ground, from the grid's surface fields: a RELIEF body that lamps and the key model, its top two px a
-          // plane that faces UP. occ 255 (see above): it blocks lamps and sits in its own shade under its lit top.
+          // The ground, from the grid's surface fields: a RELIEF body (bumps under ~0.02 leave it flat), its top two px a plane that faces UP. occ 255
+          // (see above): in its own shade under its lit top its cut face is a dark mass: 12 % of the frame at most, or strata on it (here the near bank hides them).
           const body = shapeMask(s.solid, s.w, s.h), crust = shapeFn(0, 0, s.w, s.h, (x, y) => (s.solid[y * s.w + x] && s.up[y * s.w + x] <= 2 ? 1 : 0));
           paintSurface(P, body, formRelief({ surface: s, round: px(8), bumps: [[0.02 / S.k, S.len(9)], [0.06 / S.k, S.len(4)]], seed }),
-            { ramp: STONE, body: 6, pattern: patternOf('grain', { cell: [px(24), px(6)], small: 0, seed: seed + 1 }), occ: 255, seed: seed + 1 }, { z: Z.SURFACE });
+            { ramp: STONE, body: 6, pattern: patternOf('courses', { cell: [px(46), px(7)], seed: seed + 1 }), wear: 0.35, occ: 255, seed: seed + 1 }, { z: Z.SURFACE });
           paintSurface(P, crust, formPlane({ pitch: 60 }), { ramp: STONE, body: 9, occ: 255 }, { z: Z.SURFACE, ztest: false });   // (laid over the body: a relief sits a few depth bytes nearer in its middle)
           // A REFLECTIVE surface is a material, not a kit: `light` says how the px answers light (gfx/material.js).
           // reflect: a reflection may land here · receive < 1: it keeps its own ramp under the lamp · gloss: the lamp's
@@ -213,7 +213,7 @@ function bake(L, seed, view) {
           P.rect(L.ledge.x, L.ledge.y, L.ledge.w, 3, STONE[6]);    // the ledge: a beam on two back posts
           P.brush({ z: Z.WALL, occ: 0 });
           for (const q of [L.ledge.x + 3, L.ledge.x + L.ledge.w - 5]) P.rect(q, L.ledge.y + 3, 2, y - L.ledge.y - 3, STONE[5]);
-          P.brush({ z: Z.PROP, occ: 0, emis: 230 });               // glowing pixels: emissive, no occluder
+          P.brush({ z: Z.PROP, occ: 0, emis: LAMP_EMIS });         // glowing pixels: emissive, no occluder
           P.rect(x - 2, y - px(50) + 2, 4, 4, WARM[3]);
           P.brush({ z: Z.SURFACE, occ: 255, emis: 0 });
           // CONTACT SHADE, baked once from the forms' own depth bytes: a px beside a nearer form (the foot of the wall,
@@ -222,15 +222,15 @@ function bake(L, seed, view) {
         },
       },
       {
-        // Framing ink in front of everything. This layer is nearer than env.frame's z (.18), so it renders as ONE
-        // flat ink: only its SILHOUETTE reads. A shape with a stepped edge, anchored at the two bottom corners, out
-        // of the action band — never round blobs or noise thresholds (scenes.md §8.10).
+        // FRAMING INK in front of everything: a low bank along the foot of the frame, higher toward the two ends of the scene, under
+        // the action band, its top edge stepped (scenes.md §8.10). REPLACE ME:
+        // a near plane that frames a view holds 10–20 % of it in two or three ink tones (here three bands, UNLIT: the albedo is the final tone) or is lit form at z .2–.26.
         name: 'fore', paint(ctx) {
-          const N = ctx.layers.fore, w = Math.round(N.w * 0.16), tall = Math.round(N.h * 0.24);
-          for (const [x0, x1] of [[-4, w], [N.w + 4, N.w - w]]) {     // tall at the corner, falling away from it
-            const wedge = shapePoly([x0, N.h, x0, N.h - tall, (x0 + x1) / 2, N.h - tall * 0.6, x1, N.h - px(6), x1, N.h]);
-            shapeFill(N, shapeEdge(wedge, { kind: 'step', sides: 'top', amp: px(8), cell: px(11), seed }), STONE[15]);   // (albedo not seen)
-          }
+          const N = ctx.layers.fore, end = N.w * 0.17;
+          const rise = (/** @type {number} */ x) => N.h * (0.135 + 0.2 * Math.max(0, 1 - Math.min(x, N.w - x) / end));   // higher toward the two ends
+          N.brush({ mat: { unlit: true } });
+          for (const [k, tone, sd] of [[1, STONE[4], 0], [0.7, STONE[2], 3], [0.4, STONE[1], 7]])
+            shapeFill(N, shapeEdge(shapeFn(0, 0, N.w, N.h, (x, y) => (y >= N.h - rise(x) * k ? 1 : 0)), { kind: 'step', sides: 'top', amp: px(6), cell: px(11), seed: seed + sd }), tone);
         },
       },
     ],
@@ -260,17 +260,17 @@ const ENV = withUrlEnv(STACK.apply(mergeEnv({
   ambient: { near: [0.15, 0.16, 0.19], far: [0.28, 0.31, 0.36] },
   // THE KEY MOVES: cloud shadows (large flat masses that slide by whole px). Play plane only here; the planes behind
   // take theirs with cookie.far, each in its own layer px (light.md §4).
-  sun: { color: [0.74, 0.84, 1.0], intensity: 1.0, cast: { floor: 0.22, floorFar: 0.5 }, farWell: 1,
+  sun: { color: [0.74, 0.84, 1.0], intensity: 1.0, cast: { floor: 0.22, floorFar: 0.5 },
     cookie: { kind: 'cloud', contrast: 0.3, scale: 240, speed: 6 } },
   gi: { sky: [0.09, 0.11, 0.15], skyBelow: 0.15, emissiveGain: 2 },
   rim: { plane: true, width: 2, color: [0.62, 0.72, 0.9], gain: 1.1 },  // a LIT PLANE: 2 px where a big mass faces the key; thin members and the frame take none
   areas: [],                                                     // life.areas(env) writes the lamps' spill here
   shafts: { mode: 'parallel', dir: [0.12, 1], color: [0.7, 0.8, 1.0], intensity: 0.3, levels: 3, streak: { contrast: 0.2 },
     source: { x: 0.7, y: 0, radius: 0.14, radiusY: 0.8, power: 2 } },
-  bloom: { threshold: 0.9, intensity: 1.4, radius: S.len(8), halo: 0.1, quant: 0.05, glow: { gain: 1.2, radius: S.len(7), window: S.len(9) } },
+  bloom: { threshold: 0.9, intensity: 1.4, radius: S.len(8), halo: 0, quant: 0.05, glow: { gain: 1.2, radius: S.len(7), window: S.len(9) } },   // halo 0: a small lamp stays a lamp
   lights: { wobble: 0.2, dither: 0.02 },
   grade: { dither: 0.04, ditherFar: 0 },
-  frame: [0.018, 0.02, 0.028], toe: [0.02, 0.022, 0.03, 5], actorLight: [0.13, 0.14, 0.17],
+  toe: [0.02, 0.022, 0.03, 5], actorLight: [0.13, 0.14, 0.17],
   litClamp: 0.65, emissiveGain: 0.5,
 }, KEY)));
 Object.assign(ENV.sun.cookie, { scale: S.len(ENV.sun.cookie.scale), speed: S.len(ENV.sun.cookie.speed) });   // env px follow the frame too
@@ -339,7 +339,7 @@ function createWorld(L, B, seed, W, H, events, weather) {
     light: { color: LAMP_COLOR, radius: px(76), model: 'flame', lit: false, proximity: { radius: px(52), hold: 2.5 },
       spill: { w: px(130), h: px(90), gain: 0.55, falloff: 0.7, onMaterial: 0.6 } } }));
   // the lamp post's steady light (its glowing px are baked): cast light steady, nothing flickers but flame pixels
-  const post = life.add(createLamp({ x: L.lamp.x, y: L.lamp.y - px(50) + 4, color: LAMP_COLOR, intensity: 1.6, radius: px(130),
+  const post = life.add(createLamp({ x: L.lamp.x, y: L.lamp.y - px(50) + 4, color: LAMP_COLOR, intensity: LAMP_POWER, radius: px(130),
     model: 'steady', important: true, name: 'lamp' }));
   // air bound to the LIT places: motes only inside the sky shaft (it lies on the far plane: `parallax` keeps the
   // row on it as the camera moves) and in the lamplight; masked through amb.styles
@@ -432,7 +432,7 @@ function createSim(L, B, app) {
 
 // ---- 6. The scene (enter / update / render / drawUi / time) and the app. --------------------------------------
 const theme = createUiTheme();                                    // neutral greys: REPLACE ME with your UI colours
-/** the life counts of the running scene (round.mjs reads __px.life: kits on screen, reactions, lights) */
+/** the life counts of the running scene (round.mjs reads __px.life: kits on screen, reactions, lights; and __px.lights: the lamp post's row carries the glow of its own px) */
 let lifeStats = () => /** @type {any} */ (null);
 
 /** @param {any} app */
@@ -475,6 +475,6 @@ const app = await createApp({
   // no manifest yet: every sound is a procedural synth recipe (sound.md: audio/manifest.json + `manifestUrl`). ?mute=1
   audio: { manifest: {}, storageKey: 'starter.audio' },
 });
-if (/** @type {any} */ (globalThis).__px) /** @type {any} */ (globalThis).__px.life = () => lifeStats();
+{ const dbg = /** @type {any} */ (globalThis).__px, fl = dbg && dbg.lights; if (dbg) Object.assign(dbg, { life: () => lifeStats(), lights: () => fl().map((/** @type {any} */ l) => (l.name === 'lamp' ? { ...l, emis: LAMP_EMIS } : l)) }); }
 app.start();
 canvas.focus();

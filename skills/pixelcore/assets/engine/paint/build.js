@@ -428,7 +428,7 @@ function member(/** @type {PixelBuf} */ pb, /** @type {number} */ ax, /** @type 
  * 'x' both (crossed), 'none'. Every member carries the normal ACROSS ITS OWN AXIS turned upward, so the two diagonal
  * directions of a lattice take different light (one set bright, one dim) and a chord's top px is lit over its
  * underside: the lattice reads as built of bars instead of a flat stencil. Members ≥ 3 px get a lit and a shaded edge.
- * Solves: lattice masts and jibs, gantries, pylons, bridge trusses, scaffolds, trestle legs, radio towers.
+ * Solves: lattice masts and jibs, gantries, pylons, bridge trusses, scaffolds, braced legs, radio towers.
  * @param {PixelBuf} pb @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 the axis
  * @param {number} w0 px between the chords' outer edges at (x0, y0)
  * @param {{ ramp: ArrayLike<number>, body?: number, w1?: number, bay?: number, pattern?: 'z'|'n'|'x'|'none', posts?: boolean,
