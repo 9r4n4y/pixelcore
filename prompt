@@ -1,0 +1,158 @@
+Read the entire repository https://github.com/xikhar/pixelcore before doing anything else: the complete SKILL.md, every references/*.md file, the engine documentation, scripts, examples and all other relevant project files. Follow the skill's actual rendering, lighting, animation and scene-composition techniques. Use Pixelcore's real rendering engine and animation system. Do not generate a static image and fake the motion.
+
+# PROJECT (v1.3)
+Create a beautiful, highly detailed, 3D-looking pixel-art diorama animation of 16 adult male and female friends living it up inside a large multi-room house, plus a ghost, a raccoon, and a cat. Each friend performs 3 different scenes (Beat A, B, C) inside one seamless 15-second loop.
+
+# MODEL QUALITY (32-BIT ERA, HIGH DETAIL)
+- Target the look of 32-bit-era pixel art (Neo Geo, PS1/Saturn-era sprites, Metal Slug-style richness): large, detailed sprites, rich palettes, smooth shading and clean, deliberate pixels.
+- Use the highest sprite resolution and palette depth the engine supports. Characters should be tall enough to show faces, hands, fingers, clothing folds, shoe soles and props clearly. If the engine has a sprite-size or voxel-resolution setting, push it as high as it allows and tell me what you chose.
+- Each character gets a full model sheet before animation: front, three-quarter and back views, 6-8 color ramps per material (skin, hair, fabric, metal, glass), hue-shifted shadows and highlights, and a consistent light direction.
+- Faces: expressive eyes with highlights, eyebrows, mouths with at least 6 expressions (neutral, happy, shocked, angry, panicked, smug) and blinking.
+- Materials must read differently: knit, denim, leather, sequins (sparkle), glass (reflection), metal (specular), wood, tile, fabric, water, flame, translucent ghost.
+- Furniture, props and rooms are modeled with the same level of detail: textured wallpaper, floor tiles with reflections, wood grain, books on shelves, wall posters, plants, rugs, lamps with real light cones, and clutter that tells small stories.
+- Clean outlines: selective outlining (darker hue-shifted outline, not pure black), no jagged stray pixels, no pillow-shading, no banding on large surfaces (use dithering only where it adds style).
+- Consistent pixel grid: no mixed pixel sizes, no rotated or scaled sprites that break the grid. Use pre-drawn rotation frames or engine-native 3D voxel/volumetric rendering.
+
+# VISUAL STYLE
+- Pixelcore's layered, volumetric look: real computed lighting, depth, shadows, reflections, rich materials.
+- Wide isometric / elevated three-quarter cutaway view of the whole building, like a miniature living world.
+- Warm, colorful, cozy atmosphere. Dense with tiny details that reward zooming in. Nothing flat, empty or minimalist.
+- Each of the 16 characters needs a distinct silhouette, hair, outfit, signature color and prop so they stay readable at small size. Keep every design identical for the whole loop (no morphing).
+- Add colored lighting: warm lamps, blue TV glow, red alarm pulse, pink neon in the game room, cold ghost glow, wet reflections in the alley.
+
+# THE BUILDING
+- Ground floor, left to right: indoor tennis court (high ceiling, scoreboard, net), living room (sofas, armchair, big TV), kitchen/dining (stove, oven, pizza counter, open window onto the alley).
+- Outside, right of the kitchen: a rainy-lit back alley with a dumpster, a lamp and puddles.
+- Upper floor: game room (two screens, beanbags), hallway with stairs and a bench, Bathroom A (shower with frosted glass plus an opaque curtain, rubber-duck sign) and Bathroom B (real toilet, door with a handwritten "BACK IN 15 SECONDS" sign and a robot vacuum parked outside).
+- Attic: candles, old trunks, cobwebs, a card table. This is the ghost's lair.
+
+# EXTRA NON-HUMAN CAST (not counted in the 16)
+- Gerald the ghost: friendly, shy, translucent with additive glow, wearing a tiny party hat. He just wants to join the fun.
+- Bandit the raccoon: wears a banana-peel hat and lives in the dumpster. Fluffy fur, ringed tail, expressive masked eyes.
+- Biscuit the cat: rides the robot vacuum around the hallway and living room.
+
+# THE 16 FRIENDS AND THEIR 3 BEATS EACH
+Each beat is 5 seconds: Beat A 0-5s, Beat B 5-10s, Beat C 10-15s. Beat C always flows back into the exact pose, expression and position that Beat A starts with.
+
+LIVING ROOM
+1. Maya (red oversized hoodie, round glasses, curly black hair)
+ A: Clutches a pillow, screams at a soap-opera cliffhanger, cartoon tear fountains.
+ B: The TV flashes "BOO!" (Gerald). She launches the pillow into the air and hides behind Dev.
+ C: Realizes it's just the TV, sheepishly fixes her glasses, catches the pillow, and sobs dramatically again.
+2. Dev (mustard beanie, green cardigan, bottomless popcorn bowl)
+ A: Tosses popcorn at his mouth and misses every time.
+ B: A popcorn kernel ricochets onto Walt's bald head, and Dev pretends to be asleep.
+ C: Finally lands a perfect arc-catch, fist-pumps silently, bowl mysteriously refilled.
+3. Walt (50s, bald, mustache, brown cardigan, armchair, guards the TV remote)
+ A: Clutches the remote and swats away reaching hands.
+ B: The remote levitates (Gerald). Tug-of-war, a slipper flies off, comic stretch.
+ C: Wins it back and channel-surfs in a frenzy: cooking show, wrestling, penguins, static, soap opera.
+
+TENNIS COURT (one rally ball runs the same closed periodic path through the whole loop, one hit every 1.25s)
+4. Zane (tall, white headband, neon-green polo)
+ A: Powerful serves with a grunt and visible speed lines.
+ B: Dives for a drop shot, belly-slides across the floor, still returns the ball on time.
+ C: Victory strut, racket twirl, flexes, the scoreboard bulbs flash.
+5. Lena (ponytail, purple visor, fiercely competitive)
+ A: Aggressive returns, pixel-icon trash talk bubbles (!, ?!, skull, flame).
+ B: Ball clips the net cord, she stomps, the racket bends like rubber in her rage.
+ C: Gerald drifts through the court and a cold spot freezes her breath. She shivers, wipes her face with a towel, and resets her stance.
+
+GAME ROOM
+6. Kofi (orange tracksuit, sweatband, player 1)
+ A: Furious button-mashing, tongue out, whole body leaning into the turns.
+ B: Loses, tosses the controller in slow motion, and the cable pulls taut and yanks Aiko.
+ C: Catches the controller mid-air, points at the screen: "REMATCH!"
+7. Aiko (pink twin buns, cat-ear headset, player 2)
+ A: Eerily calm, tiny smirk, thumbs a blur.
+ B: Yanked sideways off her beanbag by the cable, never drops her focus.
+ C: Wins, does a robot dance, and pulls Kofi's headband over his eyes.
+8. Rafa (soccer jersey, whistle, soda-can microphone, commentator/referee)
+ A: Roars play-by-play into the can.
+ B: Blows the whistle and shows Kofi a pixel red card.
+ C: The shaken can explodes in a fizz fountain, soaks him, and he pulls a fresh identical can from his jersey pocket just before the loop ends.
+
+KITCHEN
+9. Tomas (chef hat, giant mustache, stove)
+ A: Confident pan flip with dramatic flames.
+ B: Flames hit the ceiling, the smoke alarm blinks red, he fans it with an oven mitt, steam billows.
+ C: Lid on, alarm quiet. He bows to an imaginary audience and tastes the soup with a chef's-kiss.
+10. Bea (blonde braid, flour-dusted apron, pizza dough)
+ A: Spins the dough over her head.
+ B: The dough sticks to the ceiling fan and becomes a flour-snow helicopter.
+ C: It drops on her face, she peels it off, and stretches it back to the same shape. A fresh pizza dings out of the oven at the end.
+11. Hugo (ginger beard, striped shirt, pizza thief)
+ A: Tiptoes toward the pizza, eyes darting, side-eye to camera.
+ B: Grabs a slice and freezes as Tomas turns. Stretchy cheese string, slice hidden behind his back.
+ C: Whips the slice out the open window toward the alley, whistles innocently. (The slice lands on Bandit's side. It is replaced by the fresh pizza from Bea.)
+
+BATHROOMS (the main slapstick incident, completely non-explicit)
+12. Nia (towel turban, bright yellow rubber-duck slippers)
+ A: Sings into the shower head behind frosted glass and a fully opaque curtain (silhouette only, nothing revealed). Her arm grabs the towel, and she steps out with a fully secured, knotted towel and a hair turban.
+ B: Jonah bursts in. Her eyes go huge, she scoops a mug of water and splashes him full in the face, with a "!!" balloon.
+ C: Slams the door, stomps, huffs, pulls the curtain shut, and resumes singing in the shower exactly as at 0s.
+13. Jonah (gym shorts, oversized tee, urgent)
+ A: Sits cross-legged on the hallway bench, sweating. A lightbulb pops over his head and he sprints with cartoon dust-cloud legs.
+ B: Skids to a stop, bursts through the wrong door (the duck sign), freezes with a wide-open mouth, and is splashed.
+ C: Flees in an exaggerated airborne run, loops the stairwell, almost collides with Victor, and slides back onto the bench in the original crossed-leg squirm. (He never reaches the toilet, and the loop keeps the joke going forever.)
+
+HALLWAY
+14. Victor (sequin jacket, big headphones, moonwalker)
+ A: Moonwalks and finger-guns, totally unaware of everything.
+ B: Jonah blasts past, and the wind ruffles his hair and sequins. He spins with the gust like it was choreography.
+ C: Gerald passes through him, he shivers, shrugs, and breaks into the floss. Biscuit the cat rides past on the robot vacuum.
+
+OUTSIDE
+15. Sam (yellow raincoat, rain boots, flashlight, trash duty)
+ A: Drags a bulging bag out of the back door, humming, and hears a clang from the dumpster.
+ B: The flashlight beam catches Bandit holding a pizza crust and wearing a banana-peel hat. Staring contest, tug-of-war over a pizza box.
+ C: Hugo's pizza slice flies out the window and lands in Bandit's paws. Bandit chitters in triumph and slam-dunks into the dumpster. Sam slams the lid and sits on it, arms crossed. He retreats through the door at about 14s and re-emerges dragging a new bag exactly as at 0s.
+
+ATTIC
+16. Ingrid (silver streak in dark hair, long scarf, ghost hunter)
+ A: Spins a homemade ghost detector (colander with antennas) that beeps faster as Gerald floats nearby.
+ B: Gerald appears right behind her. They both scream, double-take, and he flees.
+ C: She throws a net and catches him. He sulks in the net while she deals cards, then floats up through the floor right at 14s. She lifts the empty net, shrugs, and goes back to spinning the detector.
+
+# GERALD'S CLOSED LOOP PATH (about 15s total)
+Attic (0-2s) -> living room TV, "BOO" (3-5s) -> tennis court, ball passes through him (6-7s) -> kitchen, passes through the stove flame and gets "toasted" (8-9s) -> game room, glitches a screen (10-12s) -> hallway pass-through (12-13s) -> attic, caught in the net (13-15s), ending where he began.
+
+# BANDIT & SLICE CHAIN
+Hugo throws the slice (about 11-12s), it arcs out the window, and Bandit catches it. All of this repeats identically every loop.
+
+# EXTRA ENVIRONMENT GAGS (running all the time)
+Moving TV imagery, blinking router and smoke-alarm lights, flickering candles, kitchen steam, bouncing tennis ball, shower steam, splash droplets, swaying plants, goldfish blinking at the chaos, rain on the alley puddles, dumpster-lid rattles.
+
+# SMOOTHNESS REQUIREMENTS (all motion must feel silky)
+1. Use the highest frame rate the engine supports, at least 24 fps. Default: 24 fps x 15 s = 360 frames. If the engine only supports 12 fps natively, interpolate sub-pixel positions and add in-between frames, and tell me what you did.
+2. Use the 12 principles of animation on every action: anticipation, squash and stretch, follow-through, overlapping action, slow-in/slow-out, arcs, secondary motion (hair, scarf, cardigan, tail, towel, apron strings).
+3. No linear motion except for machines. Use ease-in/ease-out curves on every movement. No sudden velocity changes except for deliberate comedic snaps, and those still get 2-3 frames of anticipation.
+4. Walk, run, moonwalk, slide and dance cycles must be foot-planted (no foot sliding), with weight shift, bobbing heads and swinging arms.
+5. Every character has layered idle motion running independently: breathing, blinking at random-looking but seeded intervals, small weight shifts, eye movement, and occasional glances at other characters.
+6. Sprite frames for a given action must be consistent in proportions, palette, outline and light direction. No frame-to-frame shimmer, no outline jitter, no palette flicker, no shading swimming.
+7. Sub-pixel motion for slow movement (camera sway, ghost float, steam) to avoid stair-stepping, using the engine's own sub-pixel or interpolation mechanism.
+8. Transitions between beats overlap by 8-12 frames and use easing. No hard cuts and no teleporting.
+9. Render with no dropped or duplicated frames. Report the final fps, frame count and encoding settings.
+
+# HARD LOOP RULES (the most important part)
+1. Pick one loop length of 15 seconds and express all timing in frames at the chosen fps (default 360 frames at 24 fps).
+2. Every periodic animation (idle breathing, blinking, TV flicker, flames, fan, ball, steam, rain, candles, lights) must complete a whole number of cycles inside the loop. Use sin(2*pi*k*t/T) with integer k, or sprite cycles whose length divides T.
+3. Particles (steam, splashes, rain, flour, fizz) must be loop-safe: derive each particle's phase from (frame + offset) mod T with fixed seeded offsets, or pre-warm for one full loop and render the second pass. No unseeded random numbers and no wall-clock time anywhere.
+4. Every character and every moving object (ball, pillow, remote, pizza slice, soda can, dough, net, trash bag, controller) must be in exactly the same state at frame T as at frame 0. Consumed or thrown objects must be restored invisibly or by an in-scene action (fresh pizza, new can, new bag), never by popping.
+5. Travelling characters follow closed paths or enter and leave through doors so that the path joins up at the seam.
+6. Transitions between beats use easing and overlapping motion. No hard cuts, and no ping-pong playback as a substitute for a real loop.
+7. Camera is locked, or has a single slow sway with an integer cycle count.
+8. Lighting and shadows must also loop (flicker frequencies are integers, and the sun/lamp state is the same at frame 0 and frame T).
+
+# CONTENT RULES
+Strictly non-explicit and cartoonish. The shower is fully hidden behind frosted glass and an opaque curtain. Nia's towel covers her fully and securely at all times. No nudity, sexualization, gore or real scares. Gerald is friendly and goofy, and Bandit is never harmed.
+
+# VERIFY AND DELIVER
+- Render the final loop with the repo's own tools (GIF/MP4/WebM per the repo's output options). Prefer a lossless or high-quality export so the pixel art stays crisp (nearest-neighbor scaling only, no blur or smoothing filters).
+- Run the repo's animation seam / loop-check tooling and report the numbers.
+- Also compare the frame-T -> frame-0 difference against the average frame-to-frame difference. It should not be a spike.
+- Check smoothness: report the maximum frame-to-frame difference and flag any motion spikes, jitter or foot sliding. Fix them before delivering.
+- Export a model sheet and a contact sheet showing all 16 characters (plus Gerald, Bandit and Biscuit) across Beats A, B and C, and confirm that each character looks identical in every beat.
+- If the engine cannot support something I asked for (resolution, fps, a particular effect), say exactly what you changed. Do not silently simplify or fake it.
+
+Prioritize visual richness, detailed good-looking 32-bit-style models, character readability, perfect loop smoothness and comedic timing over simplicity.
